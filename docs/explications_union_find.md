@@ -1,6 +1,6 @@
 # Fiche de synthèse : CCL avec Union-Find
 
-Cette fiche explique la solution de `union_find.py`, puis répond aux questions qu'on peut se poser (ou nous poser) sur ce code.
+Cette fiche explique la solution de `ccl/union_find.py`, puis répond aux questions qu'on peut se poser (ou nous poser) sur ce code.
 
 **Sommaire**
 1. [Le problème](#1-le-problème)
@@ -98,6 +98,8 @@ On regarde seulement les voisins **déjà lus** :
 La case 0 de `parent` et de `rang` correspond au fond. Ainsi, le label 1 est à l'indice 1.
 
 ### `VOISINS_PRECEDENTS`
+
+Défini dans `ccl/common.py` et importé par `ccl/union_find.py` :
 
 ```python
 VOISINS_PRECEDENTS = {
@@ -547,7 +549,7 @@ Une seule exécution par cas, images de N × N, 4-connexité, mesurées **avant 
 
 ## 10. Le comptage ligne par ligne
 
-> **État actuel :** `compter_composantes_ligne_par_ligne` est **en commentaire** dans `union_find.py`, en attente d'une discussion en groupe. Elle n'est pas utilisable tant qu'elle n'est pas décommentée.
+> **Statut :** `compter_composantes_ligne_par_ligne` est un **bonus hors énoncé**, dans la partie optimisations. Elle renvoie seulement le nombre d'objets : elle n'est donc pas enregistrée dans `ALGORITHMS`.
 
 ### Qu'est-ce que c'est ?
 
@@ -617,8 +619,8 @@ Si `w > h` (par exemple 3 lignes et 1 000 colonnes), la fonction lit **colonne p
 
 | Utilisation du fichier | `__name__` | La démonstration s'exécute ? |
 |---|---|---|
-| `python union_find.py` | `"__main__"` | oui |
-| `import union_find` ou `from union_find import ...` | `"union_find"` | non |
+| `python -m ccl.union_find` (depuis la racine) | `"__main__"` | oui |
+| `from ccl.union_find import ...` | `"ccl.union_find"` | non |
 
 ### La démonstration
 
@@ -838,9 +840,9 @@ Seulement si on a besoin du **nombre** d'objets. Si le sujet demande l'image ét
 Non. L'image est déjà entièrement chargée ; l'économie porte sur la mémoire de travail en plus.
 
 **Comment sait-on que le code est correct ?**
-`test_union_find.py` vérifie des cas précis (exemple du sujet, image vide, damier, forme en U, diagonale...) et compare les résultats à un parcours en largeur (BFS) sur des images aléatoires. Pour le CCL, cette comparaison porte sur le **nombre** d'objets, et les labels des deux versions sont comparés entre eux. Des tests réussis augmentent la confiance, mais ne sont pas une preuve.
+`tests/test_union_find.py` vérifie des cas précis (exemple du sujet, image vide, damier, forme en U, diagonale...) et compare les résultats à un parcours en largeur (BFS) sur des images aléatoires. Pour le CCL, cette comparaison porte sur le **nombre** d'objets, et les labels des deux versions sont comparés entre eux. Des tests réussis augmentent la confiance, mais ne sont pas une preuve.
 
-> **Attention :** tant que le comptage ligne par ligne reste en commentaire, `test_union_find.py` ne se lance pas (`ImportError`), car il l'importe encore à la ligne 8, même si ses vérifications sont commentées. La démonstration `python union_find.py` n'est pas concernée. Avec la fonction réactivée temporairement en mémoire, les 12 tests actifs réussissent (le test `test_ligne_par_ligne` est commenté).
+Le comptage ligne par ligne est comparé au même parcours de référence (`test_ligne_par_ligne`). De plus, `tests/test_registry.py` vérifie que tous les algorithmes de `ALGORITHMS` donnent exactement les mêmes labels. Lancer depuis la racine : `pytest`.
 
 ---
 

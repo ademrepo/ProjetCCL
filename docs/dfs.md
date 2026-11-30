@@ -6,10 +6,11 @@ Cette partie traite l'étiquetage des composantes connexes (CCL) d'une image bin
 
 | Fichier | Rôle |
 |---|---|
-| `dfs_iteratif.py` | La fonction `dfs_iteratif(I, connexite)`, DFS avec une pile gérée à la main |
-| `dfs_recursif.py` | La fonction `dfs_recursif(I, connexite)`, DFS avec une fonction qui s'appelle elle-même |
-| `test_exemple.py` | Vérifie les deux fonctions sur l'exemple 5×6 de l'énoncé et sur quelques cas limites |
-| `dfs_pas_a_pas.html` | Animation du DFS (itératif et récursif) pour comprendre et présenter : pile, voisins, retour en arrière |
+| `ccl/dfs.py` | `dfs_iteratif(I, connexite)` (pile gérée à la main) et `dfs_recursif(I, connexite)` (fonction qui s'appelle elle-même) |
+| `tests/test_dfs.py` | Vérifie les deux fonctions sur l'exemple 5×6 de l'énoncé et sur quelques cas limites |
+| `demos/dfs_pas_a_pas.html` | Animation du DFS (itératif et récursif) pour comprendre et présenter : pile, voisins, retour en arrière |
+
+Dans `ALGORITHMS`, les deux fonctions sont appelées par de petits adaptateurs qui traduisent `connectivity` en `connexite`.
 
 ## 2. Entrée et sortie
 
@@ -22,6 +23,8 @@ Cette partie traite l'étiquetage des composantes connexes (CCL) d'une image bin
 Les labels sont donnés dans l'ordre de découverte (balayage ligne par ligne, de haut en bas et de gauche à droite), donc 1, 2, 3, ... n sans trou. C'est ce qui permet de retrouver exactement l'image de l'énoncé.
 
 ## 3. Le voisinage
+
+Défini dans `ccl/common.py` :
 
 ```python
 VOISINS_4 = [(-1, 0), (1, 0), (0, -1), (0, 1)]
@@ -147,30 +150,20 @@ Total : O(N) dans les deux cas (sans compter l'image d'entrée, qui est elle aus
 - Pour l'itératif, la pile contient les pixels trouvés mais pas encore traités ; sur un serpentin elle reste très petite. Elle grossit surtout sur des zones larges et pleines, mais reste bornée par le nombre de pixels d'objet puisque chaque pixel y entre au plus une fois.
 - À taille de pile égale, un cadre d'appel récursif coûte beaucoup plus de mémoire qu'un simple couple `(x, y)` dans une liste.
 
-## 9. Mesures : `benchmark/benchmark.py`
+## 9. Mesures
 
-Les mesures ne sont pas faites dans ce dossier : un benchmark commun (`benchmark/benchmark.py`) lance tous les algorithmes du groupe sur les mêmes images, dont `dfs_iteratif` et `dfs_recursif`.
-
-- Le temps est mesuré avec `time.perf_counter` : on garde le meilleur de 3 répétitions.
-- La mémoire est mesurée avec `tracemalloc` : on garde le pic de mémoire alloué pendant l'appel (cela inclut `L` et la pile, pas l'image d'entrée qui existe déjà).
-- Le temps et la mémoire sont mesurés dans deux appels séparés, car `tracemalloc` ralentit l'exécution.
-- Avant de mesurer, chaque résultat est passé dans le vérificateur (`verificateur/`). Si le résultat est faux, le benchmark s'arrête.
-- Si le DFS récursif dépasse la limite de Python, la ligne du CSV a des valeurs vides (temps et mémoire) et un message est affiché.
-- Le CSV a les colonnes `algorithme, connexite, H, W, densite, temps_s, memoire_ko, image`.
-- Les images viennent du générateur (`generateur/`).
-
-Lancer : `python benchmark.py` dans le dossier `benchmark`.
+Les deux fonctions sont mesurées par le benchmark commun, comme tous les algorithmes de `ALGORITHMS`. La méthode, la gestion de la récursion profonde et les limites des mesures de mémoire sont décrites dans [benchmark.md](benchmark.md).
 
 ## 10. Tests
 
-`test_exemple.py` vérifie les deux fonctions, en 4 et en 8-connexité, sur :
-- l'exemple 5×6 de l'énoncé (4 taches, labels 1 à 4) ;
+`tests/test_dfs.py` vérifie les deux fonctions sur :
+- l'exemple 5×6 de l'énoncé, en 4 et en 8-connexité (4 taches, labels 1 à 4) ;
 - une diagonale `[[1,0],[0,1]]` : 2 taches en 4-connexité, 1 en 8 ;
 - une image vide, une image toute à 0, une image toute à 1, un seul pixel.
 
-Ce test compare à des réponses écrites à la main sur de petites images. Il ne remplace pas le vérificateur, qui contrôle n'importe quelle image sans réponse attendue.
+Ce test compare à des réponses écrites à la main sur de petites images. Il ne remplace pas le vérificateur (`ccl/verifier.py`), qui contrôle n'importe quelle image sans réponse attendue, ni les tests croisés (`tests/test_registry.py`).
 
-Lancer : `python test_exemple.py` dans le dossier `dfs`.
+Lancer depuis la racine : `pytest tests/test_dfs.py`.
 
 ## 11. Questions probables à l'oral
 
