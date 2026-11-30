@@ -1,0 +1,4 @@
+# Le package ccl n'a aucune dependance. Ci-dessous : tests et benchmark.
+pytest
+matplotlib
+psutil

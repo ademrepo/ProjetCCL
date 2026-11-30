@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Propagation d'étiquettes pas à pas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clair, pédagogique, précis comme une fiche de TD
+   IDEA: une feuille quadrillée qu'on rebalaie au crayon jusqu'à ce que plus rien ne bouge
+   PICTURE: la grille binaire cliquable, case courante cerclée de rouge, voisins en pointillés
+   COLOUR and TYPE: panneau acier, noir, blanc, rouge alarme pour la case courante; Inter Tight + Inter
+   LAYOUT: grille dominante à gauche, état + pseudo-code + historique des passes à droite */
+:root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--panel:light-dark(#fff,#1f2327);--ink:light-dark(#0d0f11,#eef1f3);--mute:light-dark(#56606a,#9aa4ad);--line:light-dark(#b9c2ca,#353b41);--red:#e8251a;--off:light-dark(#eef1f3,#262b30)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px);max-width:1240px;margin:0 auto}
+h1{font:700 clamp(28px,4vw,42px)/1.05 "Inter Tight",sans-serif;margin:0 0 6px;text-wrap:balance}
+h2{font:600 18px/1.2 "Inter Tight",sans-serif;margin:0 0 10px}
+.sub{color:var(--mute);margin:0;max-width:75ch}
+.main{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px;margin-top:18px}
+.side{display:grid;gap:16px;align-content:start}
+.card{background:var(--panel);border-radius:10px;padding:16px;box-shadow:0 1px 0 var(--line)}
+#grid{display:grid;gap:2px;user-select:none;touch-action:none;margin:0 auto;max-width:600px}
+.px{aspect-ratio:1;border-radius:3px;background:var(--off);border:1px solid var(--line);display:grid;place-items:center;font:500 clamp(9px,1.3vw,13px)/1 "JetBrains Mono",monospace;color:#fff;cursor:pointer;transition:background .2s}
+.px.on{background:#4a535c}
+.px.cur{outline:3px solid var(--red);outline-offset:1px;z-index:2;position:relative}
+.px.nb{outline:2px dashed var(--red);outline-offset:-2px}
+.px.hit{animation:pop .35s}
+@keyframes pop{50%{transform:scale(1.25)}}
+@media(prefers-reduced-motion:reduce){.px.hit{animation:none}.px{transition:none}}
+.msg{min-height:4.2em;margin:14px 0 0;padding:12px 14px;border-radius:8px;background:var(--off);font-size:15px}
+.msg b{color:var(--red)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.stat{background:var(--off);border-radius:8px;padding:10px 12px}
+.stat span{display:block;font-size:13px;color:var(--mute)}
+.stat strong{font:600 clamp(20px,2.4vw,26px)/1.15 "Inter Tight",sans-serif;white-space:nowrap}
+.stat.t strong{color:var(--red)}
+.dir{font-size:28px;line-height:1}
+pre{margin:0;font:500 13px/1.6 "JetBrains Mono",monospace;overflow-x:auto}
+pre span{display:block;padding:0 6px;border-radius:4px}
+pre span.hl{background:color-mix(in srgb,var(--red) 22%,transparent)}
+.hist{display:grid;gap:6px;font-size:14px}
+.row{display:grid;grid-template-columns:5.5em minmax(0,1fr) 3.2em;gap:8px;align-items:center}
+.bar{height:14px;border-radius:3px;background:var(--off);overflow:hidden;display:flex}
+.bar i{display:block;height:100%}
+.bar .a{background:#4a535c}.bar .r{background:var(--red)}
+.row b{text-align:right;font-variant-numeric:tabular-nums}
+.legend{font-size:13px;color:var(--mute);margin-top:6px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 4px 0 10px;vertical-align:-1px}
+.ctrl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px}
+button,select{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button.pri{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+label{font-size:15px;display:inline-flex;align-items:center;gap:8px}
+input[type=range]{width:120px;accent-color:var(--red)}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--red)}
+.ex{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.ex button{font-weight:500;min-height:40px}
+.ex button.sel{border-color:var(--red);box-shadow:inset 0 0 0 1px var(--red)}
+.note{font-size:14px;color:var(--mute);margin:10px 0 0}
+@media(max-width:860px){.main{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<div class="band">
+<h1>Propagation d'étiquettes par balayages répétés</h1>
+<p class="sub">Chaque pixel objet reçoit d'abord son propre numéro, puis on balaie l'image à l'aller et au retour en remplaçant chaque étiquette par la plus petite de son voisinage, jusqu'à ce qu'une passe complète ne change plus rien. Cliquez ou glissez sur la grille pour dessiner (0 = fond, 1 = objet).</p>
+
+<div class="main">
+ <div class="card">
+  <div id="grid" aria-label="Image binaire"></div>
+  <div class="msg" id="msg" aria-live="polite"></div>
+  <div class="ctrl">
+   <button class="pri" id="bStep">Pas suivant</button>
+   <button id="bPlay">Lecture auto</button>
+   <button id="bSweep">Fin du balayage</button>
+   <button id="bEnd">Jusqu'à la fin</button>
+   <button id="bReset">Réinitialiser</button>
+  </div>
+  <div class="ctrl">
+   <label>Voisinage <select id="vois"><option value="4">4 voisins</option><option value="8">8 voisins</option></select></label>
+   <label>Vitesse <input type="range" id="speed" min="1" max="10" value="6"></label>
+   <label><input type="checkbox" id="renum" checked> Étape 3 : renuméroter</label>
+  </div>
+  <div class="ex" id="ex"></div>
+  <p class="note">Raccourcis : flèche droite = pas suivant, espace = lecture/pause. Modifier la grille relance l'algorithme depuis le début.</p>
+ </div>
+
+ <div class="side">
+  <div class="card">
+   <div class="stats">
+    <div class="stat"><span>Étape</span><strong id="sPh">1</strong></div>
+    <div class="stat"><span>Passe n°</span><strong id="sPass">0</strong></div>
+    <div class="stat"><span>Sens du balayage</span><strong id="sDir">–</strong></div>
+    <div class="stat t"><span>changement</span><strong id="sCh">–</strong></div>
+    <div class="stat"><span>Changements (passe)</span><strong id="sN">0</strong></div>
+    <div class="stat"><span>Cases examinées</span><strong id="sV">0</strong></div>
+   </div>
+  </div>
+  <div class="card">
+   <h2>Algorithme</h2>
+<pre id="code"><span data-l="1">L ← 0 ; cpt ← 1</span><span data-l="2">pour chaque case (i,j) ligne par ligne :</span><span data-l="3">  si I[i][j] = 1 : L[i][j] ← cpt ; cpt ← cpt + 1</span><span data-l="4">répéter</span><span data-l="5">  changement ← Faux</span><span data-l="6">  pour sens dans (aller ↘, retour ↖) :</span><span data-l="7">    pour chaque case (i,j) avec L[i][j] ≠ 0 :</span><span data-l="8">      m ← min(L[i][j], voisins non nuls)</span><span data-l="9">      si m &lt; L[i][j] : L[i][j] ← m ; changement ← Vrai</span><span data-l="10">jusqu'à changement = Faux</span><span data-l="11">(facultatif) renuméroter 1, 2, 3, … sans trou</span></pre>
+  </div>
+  <div class="card">
+   <h2>Changements par passe</h2>
+   <div class="hist" id="hist"><p class="note" style="margin:0">Aucune passe pour l'instant.</p></div>
+   <div class="legend"><i style="background:#4a535c"></i>aller ↘<i style="background:var(--red)"></i>retour ↖</div>
+  </div>
+ </div>
+</div>
+</div>
+
+<script>
+{
+const R=14,C=14;
+const $=id=>document.getElementById(id);
+const gridEl=$('grid'),msgEl=$('msg');
+let img=[],L=[],gen=null,S={},timer=null,cur=null,nbs=[],hits=new Set(),hist=[],finished=false,mode=null;
+
+const parse=rows=>Array.from({length:R},(_,i)=>rows[i]||'').map(r=>[...r.padEnd(C,'.')].slice(0,C).map(c=>c==='#'?1:0));
+function spiral(){const g=Array.from({length:R},()=>Array(C).fill(0));
+ let t=0,b=R-1,l=0,r=C-1;
+ while(t<=b&&l<=r){
+  for(let j=l;j<=r;j++)g[t][j]=1;
+  for(let i=t;i<=b;i++)g[i][r]=1;
+  if(b-t>=2)for(let j=r;j>=l;j--)g[b][j]=1;
+  if(r-l>=2)for(let i=b;i>=t+2;i--)g[i][l]=1;
+  if(t+2<=b&&l+2<=r) g[t+2][l+1]=1;
+  t+=2;b-=2;l+=2;r-=2;
+  if(t<=b&&l<=r)l=l; else break;
+ }
+ return g}
+const EX=[
+ {n:'Taches simples',g:()=>parse(['..............','.###......##..','.###.....###..','..#......##...','..............','....##......#.','...####....###','....##......#.','..............','.#.....####...','..#....#..#...','...#...####...','..............','..............'])},
+ {n:'Forme en U',g:()=>parse(['..............','.##........##.','.##........##.','.##........##.','.##........##.','.##........##.','.##........##.','.##........##.','.##........##.','.############.','.############.','..............','..............','..............'])},
+ {n:'Serpentin',g:()=>parse(['##############','.............#','##############','#.............','##############','.............#','##############','#.............','##############','.............#','##############','#.............','##############','..............'])},
+ {n:'Spirale',g:spiral},
+ {n:'Image vide',g:()=>parse([])}
+];
+
+function key(i,j){return i*C+j}
+function neigh(i,j){const v=+$('vois').value,o=[];
+ for(let di=-1;di<=1;di++)for(let dj=-1;dj<=1;dj++){
+  if(!di&&!dj)continue; if(v===4&&di&&dj)continue;
+  const a=i+di,b=j+dj; if(a>=0&&a<R&&b>=0&&b<C)o.push([a,b])}
+ return o}
+
+function* algo(){
+ L=img.map(r=>r.map(()=>0)); let cpt=1;
+ S={ph:1,pass:0,dir:'–',ch:null,n:0,v:0,line:1};
+ yield {msg:'Étape 1 : on crée une matrice L remplie de 0, et <b>cpt = 1</b>.'};
+ let any=false;
+ for(let i=0;i<R;i++)for(let j=0;j<C;j++){
+  S.v++;
+  if(img[i][j]){any=true;L[i][j]=cpt;S.line=3;
+   yield {cell:[i,j],hit:1,msg:`Case (${i},${j}) = 1 : elle reçoit <b>L = ${cpt}</b>, puis cpt passe à ${cpt+1}.`};cpt++}
+ }
+ if(!any){S.line=10;yield {done:1,msg:'L\'image ne contient aucun pixel objet : il n\'y a rien à étiqueter.'};return}
+ S.ph=2;S.line=4;
+ yield {sweep:1,msg:`Étape 1 terminée : ${cpt-1} étiquettes provisoires, une par pixel. Étape 2 : on propage le minimum.`};
+ do{
+  S.pass++;S.ch=false;S.n=0;S.line=5;const h={a:0,r:0};hist.push(h);
+  yield {msg:`Début de la passe ${S.pass} : <b>changement ← Faux</b>.`};
+  for(const d of ['aller','retour']){
+   S.dir=d;
+   const order=[];for(let i=0;i<R;i++)for(let j=0;j<C;j++)order.push([i,j]);
+   if(d==='retour')order.reverse();
+   for(const [i,j] of order){
+    if(!L[i][j])continue;
+    S.v++;
+    const nb=neigh(i,j).filter(([a,b])=>L[a][b]);
+    let m=L[i][j];for(const [a,b] of nb)m=Math.min(m,L[a][b]);
+    if(m<L[i][j]){const old=L[i][j];L[i][j]=m;S.ch=true;S.n++;h[d[0]]++;S.line=9;
+     yield {cell:[i,j],nb,hit:1,msg:`Case (${i},${j}) : min(${old}, voisins) = ${m} &lt; ${old}, donc <b>L ← ${m}</b> et changement ← Vrai.`}}
+    else{S.line=8;
+     yield {cell:[i,j],nb,msg:`Case (${i},${j}) : le minimum du voisinage est ${m}, égal à la valeur actuelle. Rien ne change.`}}
+   }
+   S.line=6;
+   yield {sweep:1,msg:`Fin du balayage ${d==='aller'?'aller ↘':'retour ↖'} de la passe ${S.pass} : ${h[d[0]]} changement(s).`};
+  }
+  S.line=10;
+  yield {sweep:1,msg:S.ch?`Passe ${S.pass} : ${S.n} changement(s), <b>changement = Vrai</b>, on recommence une passe.`:`Passe ${S.pass} : aucun changement, <b>changement = Faux</b>. La propagation est stable.`};
+ }while(S.ch);
+ const k=new Set(L.flat().filter(x=>x)).size;
+ if($('renum').checked){
+  S.ph=3;S.line=11;S.dir='–';const map=new Map();
+  yield {msg:`Étape 3 : les étiquettes finales sont ${[...new Set(L.flat().filter(x=>x))].sort((a,b)=>a-b).join(', ')}. On les renumérote 1 à ${k}.`};
+  for(let i=0;i<R;i++)for(let j=0;j<C;j++){const x=L[i][j];if(!x)continue;
+   if(!map.has(x)){map.set(x,map.size+1);L[i][j]=map.get(x);
+    yield {cell:[i,j],hit:1,msg:`Nouvelle étiquette rencontrée : ${x} devient <b>${map.get(x)}</b>.`}}
+   else L[i][j]=map.get(x)}
+ }
+ yield {done:1,msg:`Terminé : <b>${k} composante(s) connexe(s)</b> en ${S.pass} passe(s) (dont la dernière sans changement), ${S.v} cases examinées au total.`};
+}
+
+const col=x=>`hsl(${(x*137.508)%360} 62% 44%)`;
+function build(){gridEl.style.gridTemplateColumns=`repeat(${C},minmax(0,1fr))`;
+ gridEl.innerHTML=Array.from({length:R*C},(_,k)=>`<div class="px" data-k="${k}"></div>`).join('')}
+function render(){
+ const cells=gridEl.children,nk=new Set(nbs.map(([a,b])=>key(a,b)));
+ for(let i=0;i<R;i++)for(let j=0;j<C;j++){
+  const k=key(i,j),e=cells[k],v=L[i]?.[j]||0;
+  e.className='px'+(img[i][j]?' on':'')+(cur&&cur[0]===i&&cur[1]===j?' cur':'')+(nk.has(k)?' nb':'')+(hits.has(k)?' hit':'');
+  e.style.background=v?col(v):'';e.textContent=v||'';
+ }
+ hits.clear();
+ $('sPh').textContent=S.ph||1;$('sPass').textContent=S.pass||0;
+ $('sDir').innerHTML=S.dir==='aller'?'<span class="dir">↘</span> aller':S.dir==='retour'?'<span class="dir">↖</span> retour':'–';
+ $('sCh').textContent=S.ch==null?'–':S.ch?'Vrai':'Faux';
+ $('sN').textContent=S.n||0;$('sV').textContent=S.v||0;
+ for(const s of $('code').children)s.classList.toggle('hl',+s.dataset.l===S.line);
+ const mx=Math.max(1,...hist.map(h=>h.a+h.r));
+ $('hist').innerHTML=hist.length?hist.map((h,i)=>`<div class="row"><span>Passe ${i+1}</span><div class="bar"><i class="a" style="width:${h.a/mx*100}%"></i><i class="r" style="width:${h.r/mx*100}%"></i></div><b>${h.a+h.r}</b></div>`).join(''):'<p class="note" style="margin:0">Aucune passe pour l\'instant.</p>';
+ for(const b of ['bStep','bSweep','bEnd','bPlay'])$(b).disabled=finished;
+}
+function step(){if(finished)return null;const r=gen.next();
+ if(r.done||!r.value){finished=true;stop();return null}
+ const y=r.value;cur=y.cell||null;nbs=y.nb||[];if(y.hit&&cur)hits.add(key(...cur));
+ msgEl.innerHTML=y.msg;if(y.done){finished=true;cur=null;nbs=[];stop()}return y}
+function reset(){stop();hist=[];finished=false;cur=null;nbs=[];gen=algo();L=img.map(r=>r.map(()=>0));step();render()}
+function stop(){clearInterval(timer);timer=null;$('bPlay').textContent='Lecture auto'}
+function delay(){return Math.round(900/Math.pow(1.6,+$('speed').value-1))}
+function play(){if(timer){stop();return}
+ $('bPlay').textContent='Pause';
+ timer=setInterval(()=>{step();render()},delay())}
+$('speed').oninput=()=>{if(timer){stop();play()}};
+$('bStep').onclick=()=>{stop();step();render()};
+$('bPlay').onclick=play;
+$('bSweep').onclick=()=>{stop();let y;do{y=step()}while(y&&!y.sweep&&!y.done);render()};
+$('bEnd').onclick=()=>{stop();while(step());render()};
+$('bReset').onclick=reset;
+$('vois').onchange=reset;$('renum').onchange=reset;
+
+let paint=null;
+gridEl.addEventListener('pointerdown',e=>{const t=e.target.closest('.px');if(!t)return;
+ const k=+t.dataset.k,i=Math.floor(k/C),j=k%C;paint=img[i][j]?0:1;img[i][j]=paint;mark();reset();e.preventDefault()});
+gridEl.addEventListener('pointermove',e=>{if(paint==null)return;
+ const t=document.elementFromPoint(e.clientX,e.clientY)?.closest('.px');if(!t)return;
+ const k=+t.dataset.k,i=Math.floor(k/C),j=k%C;if(img[i][j]!==paint){img[i][j]=paint;reset()}});
+addEventListener('pointerup',()=>paint=null);
+addEventListener('keydown',e=>{if(e.target.closest('select,input'))return;
+ if(e.key==='ArrowRight'){e.preventDefault();stop();step();render()}
+ else if(e.key===' '&&!e.target.closest('button')){e.preventDefault();play()}});
+
+function mark(n){mode=n;[...$('ex').children].forEach((b,i)=>b.classList.toggle('sel',i===n))}
+$('ex').innerHTML=EX.map((x,i)=>`<button data-i="${i}">${x.n}</button>`).join('');
+$('ex').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i;img=EX[i].g();mark(i);reset()};
+build();img=EX[0].g();mark(0);reset();
+}
+</script>
+</body>
+</html>
