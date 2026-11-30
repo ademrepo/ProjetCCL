@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DFS pas à pas</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e3e8ec,#16191c);--panel:light-dark(#fff,#1f2327);--ink:light-dark(#0d0f11,#eef1f3);--mute:light-dark(#56606a,#9aa4ad);--line:light-dark(#b9c2ca,#353b41);--red:#e8251a;--orange:#f08a00;--off:light-dark(#eef1f3,#262b30)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,"Segoe UI",sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px);max-width:1240px;margin:0 auto}
+h1{font:700 clamp(26px,4vw,40px)/1.1 system-ui,"Segoe UI",sans-serif;margin:0 0 6px}
+h2{font:600 18px/1.2 system-ui,"Segoe UI",sans-serif;margin:0 0 10px}
+.sub{color:var(--mute);margin:0;max-width:78ch}
+.main{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px;margin-top:18px}
+.side{display:grid;gap:16px;align-content:start}
+.card{background:var(--panel);border-radius:10px;padding:16px;box-shadow:0 1px 0 var(--line)}
+#grid{display:grid;gap:2px;user-select:none;touch-action:none;margin:0 auto;max-width:560px}
+.px{aspect-ratio:1;border-radius:3px;background:var(--off);border:1px solid var(--line);display:grid;place-items:center;font:600 clamp(10px,1.4vw,14px)/1 ui-monospace,Consolas,monospace;color:#fff;cursor:pointer;transition:background .2s}
+.px.on{background:#4a535c}
+.px.st{box-shadow:inset 0 0 0 4px var(--orange)}
+.px.cur{outline:3px solid var(--red);outline-offset:1px;z-index:2;position:relative}
+.px.nb{outline:2px dashed var(--red);outline-offset:-2px}
+.px.hit{animation:pop .35s}
+@keyframes pop{50%{transform:scale(1.25)}}
+@media(prefers-reduced-motion:reduce){.px.hit{animation:none}.px{transition:none}}
+.msg{min-height:5.2em;margin:14px 0 0;padding:12px 14px;border-radius:8px;background:var(--off);font-size:15px}
+.msg b{color:var(--red)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mute);margin-top:12px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{display:inline-block;width:16px;height:16px;border-radius:3px;background:var(--off);border:1px solid var(--line)}
+.legend i.g{background:#4a535c}
+.legend i.c{background:hsl(137 62% 44%)}
+.legend i.r{outline:3px solid var(--red);outline-offset:-1px}
+.legend i.d{outline:2px dashed var(--red);outline-offset:-2px}
+.legend i.o{box-shadow:inset 0 0 0 4px var(--orange)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.stat{background:var(--off);border-radius:8px;padding:10px 12px}
+.stat span{display:block;font-size:13px;color:var(--mute)}
+.stat strong{font:700 clamp(20px,2.4vw,26px)/1.15 system-ui,"Segoe UI",sans-serif;white-space:nowrap}
+.stack{display:flex;flex-direction:column;gap:6px;min-height:60px}
+.chip{background:var(--off);border:2px solid var(--orange);border-radius:8px;padding:6px 12px;font:600 15px ui-monospace,Consolas,monospace}
+.chip.top{background:var(--orange);color:#fff}
+.chip small{font:500 12px system-ui,sans-serif;float:right;opacity:.9;line-height:1.9}
+.empty{color:var(--mute);font-size:14px;padding:8px 0}
+pre{margin:0;font:500 13px/1.6 ui-monospace,Consolas,monospace;overflow-x:auto}
+pre span{display:block;padding:0 6px;border-radius:4px;white-space:pre}
+pre span.hl{background:color-mix(in srgb,var(--red) 22%,transparent)}
+.ctrl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px}
+button,select{font:600 15px system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button.pri{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+label{font-size:15px;display:inline-flex;align-items:center;gap:8px}
+input[type=range]{width:120px;accent-color:var(--red)}
+.opts{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.opt{background:var(--off);border-radius:10px;padding:10px 12px;display:grid;gap:8px;align-content:start}
+.opt h3{font:600 13px/1 system-ui,"Segoe UI",sans-serif;color:var(--mute);margin:0;text-transform:uppercase;letter-spacing:.04em}
+.seg{display:flex;gap:6px}
+.seg button{min-height:40px;padding:0 14px;font-weight:500}
+.seg button[aria-checked=true]{background:var(--ink);color:var(--panel);border-color:var(--ink);font-weight:600}
+.opt input[type=range]{margin:10px 0}
+.ex{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.ex button{font-weight:500;min-height:40px}
+.ex button.sel{border-color:var(--red);box-shadow:inset 0 0 0 1px var(--red)}
+.note{font-size:14px;color:var(--mute);margin:10px 0 0}
+@media(max-width:860px){.main{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<div class="band">
+<h1>DFS pas à pas : itératif et récursif</h1>
+<p class="sub">On parcourt l'image. Dès qu'on trouve un pixel noir sans numéro, c'est un nouveau groupe : on lui donne le numéro suivant et on colorie tout le groupe avec la pile. Cliquez ou glissez sur la grille pour dessiner (gris = pixel noir, vide = fond).</p>
+
+<div class="main">
+ <div class="card">
+  <div id="grid" aria-label="Image binaire"></div>
+  <div class="msg" id="msg" aria-live="polite"></div>
+  <div class="legend">
+   <span><i class="g"></i>noir, pas numéroté</span>
+   <span><i class="c"></i>numéroté (couleur + chiffre)</span>
+   <span><i class="r"></i>pixel en cours</span>
+   <span><i class="d"></i>voisins regardés</span>
+   <span><i class="o"></i>dans la pile</span>
+  </div>
+  <div class="ctrl">
+   <button id="bBack">◀ Pas précédent</button>
+   <button class="pri" id="bStep">Pas suivant ▶</button>
+   <button id="bPlay">Lecture auto</button>
+   <button id="bEnd">Jusqu'à la fin</button>
+   <button id="bReset">Réinitialiser</button>
+   <span class="note" id="stepInfo" style="margin:0"></span>
+  </div>
+  <div class="opts">
+   <div class="opt">
+    <h3>Méthode</h3>
+    <div class="seg" id="segMode" role="radiogroup" aria-label="Méthode">
+     <button type="button" role="radio" data-v="iter" aria-checked="true">Itératif</button>
+     <button type="button" role="radio" data-v="rec" aria-checked="false">Récursif</button>
+    </div>
+    <input type="hidden" id="mode" value="iter">
+   </div>
+   <div class="opt">
+    <h3>Voisinage</h3>
+    <div class="seg" id="segVois" role="radiogroup" aria-label="Voisinage">
+     <button type="button" role="radio" data-v="4" aria-checked="true">4 voisins</button>
+     <button type="button" role="radio" data-v="8" aria-checked="false">8 voisins</button>
+    </div>
+    <input type="hidden" id="vois" value="4">
+   </div>
+   <div class="opt">
+    <h3>Vitesse</h3>
+    <input type="range" id="speed" min="1" max="10" value="5" aria-label="Vitesse">
+   </div>
+  </div>
+  <div class="ex" id="ex"></div>
+  <p class="note">Raccourcis : flèche droite = pas suivant, flèche gauche = revenir un pas en arrière, espace = lecture/pause. Modifier la grille relance l'algorithme depuis le début.</p>
+ </div>
+
+ <div class="side">
+  <div class="card">
+   <h2 id="stackTitle">Pile</h2>
+   <div class="stack" id="stack"></div>
+  </div>
+  <div class="card">
+   <div class="stats">
+    <div class="stat"><span>Numéro du groupe en cours (n)</span><strong id="sN">0</strong></div>
+    <div class="stat"><span>Taille de la pile</span><strong id="sS">0</strong></div>
+    <div class="stat"><span>Taille max de la pile</span><strong id="sM">0</strong></div>
+   </div>
+   <p class="note" id="limit"></p>
+  </div>
+  <div class="card">
+   <h2>Algorithme</h2>
+   <pre id="code"></pre>
+  </div>
+ </div>
+</div>
+</div>
+
+<script>
+/*ALGO-START*/
+const V4=[[-1,0],[1,0],[0,-1],[0,1]];
+const V8=V4.concat([[-1,-1],[-1,1],[1,-1],[1,1]]);
+
+function makeRun(img,mode,conn){
+ const R=img.length,C=img[0].length,V=conn===8?V8:V4;
+ const S={L:img.map(r=>r.map(()=>0)),n:0,stack:[],maxS:0};
+ const track=()=>{S.maxS=Math.max(S.maxS,S.stack.length)};
+ const inb=(x,y)=>V.map(([dx,dy])=>[x+dx,y+dy]).filter(([a,b])=>a>=0&&a<R&&b>=0&&b<C);
+ const fmt=l=>l.map(([a,b])=>`(${a},${b})`).join(', ');
+
+ function* iter(){
+  yield {line:1,msg:'On commence : <b>L</b> est remplie de 0 (rien n\'est numéroté), <b>n = 0</b> et la pile est vide. On va parcourir l\'image pixel par pixel.'};
+  let any=false;
+  for(let i=0;i<R;i++)for(let j=0;j<C;j++){
+   if(!img[i][j])continue;
+   any=true;
+   if(S.L[i][j])continue;
+   S.n++;S.L[i][j]=S.n;S.stack=[[i,j]];track();
+   yield {line:4,cell:[i,j],hit:[[i,j]],msg:`Le parcours arrive en (${i},${j}) : pixel noir pas encore numéroté. C'est un <b>nouveau groupe</b> : n = ${S.n}. Il reçoit le numéro ${S.n} et on le met dans la pile.`};
+   while(S.stack.length){
+    const [x,y]=S.stack.pop();
+    const all=inb(x,y);
+    yield {line:6,cell:[x,y],nb:all,msg:`On <b>sort</b> (${x},${y}) de la pile (le dernier arrivé). On regarde ses voisins (en pointillés).`};
+    const added=[];
+    for(const [a,b] of all)if(img[a][b]&&!S.L[a][b]){S.L[a][b]=S.n;S.stack.push([a,b]);added.push([a,b])}
+    track();
+    yield {line:added.length?9:7,cell:[x,y],nb:all,hit:added,msg:added.length
+     ?`Voisin(s) noir(s) sans numéro : ${fmt(added)}. Ils reçoivent le <b>même numéro ${S.n}</b> et entrent dans la pile.`
+     :`Aucun voisin noir sans numéro : rien à ajouter dans la pile.`};
+   }
+   yield {line:3,msg:`La pile est vide : le groupe ${S.n} est terminé. On reprend le parcours de l'image pour chercher un autre pixel noir sans numéro.`};
+  }
+  yield {done:1,msg:any?`Terminé : <b>${S.n} groupe(s)</b> trouvé(s). Taille maximale de la pile : ${S.maxS}.`:'L\'image ne contient aucun pixel noir : il n\'y a rien à numéroter.'};
+ }
+
+ function* rec(x,y,label){
+  S.L[x][y]=label;S.stack.push([x,y]);track();
+  const all=inb(x,y);
+  yield {line:7,cell:[x,y],nb:all,hit:[[x,y]],msg:`<b>dfs(${x},${y})</b> : ce pixel reçoit le numéro ${label}. On regarde ses voisins (en pointillés).`};
+  for(const [a,b] of all){
+   if(img[a][b]&&!S.L[a][b]){
+    yield {line:10,cell:[x,y],nb:[[a,b]],msg:`Voisin (${a},${b}) : noir et pas numéroté. On <b>appelle dfs(${a},${b})</b>. L'appel en cours attend, il reste dans la pile d'appels.`};
+    yield* rec(a,b,label);
+    yield {line:8,cell:[x,y],nb:all,msg:`Retour dans dfs(${x},${y}) : on reprend où on s'était arrêté, avec les voisins suivants.`};
+   }
+  }
+  S.stack.pop();
+  yield {line:8,cell:S.stack.length?S.stack[S.stack.length-1]:null,msg:`dfs(${x},${y}) n'a plus de voisin à explorer : il se termine et <b>disparaît de la pile d'appels</b>.`};
+ }
+
+ function* recMain(){
+  yield {line:1,msg:'On commence : <b>L</b> est remplie de 0 (rien n\'est numéroté), <b>n = 0</b> et la pile d\'appels est vide. On va parcourir l\'image pixel par pixel.'};
+  let any=false;
+  for(let i=0;i<R;i++)for(let j=0;j<C;j++){
+   if(!img[i][j])continue;
+   any=true;
+   if(S.L[i][j])continue;
+   S.n++;
+   yield {line:4,cell:[i,j],msg:`Le parcours arrive en (${i},${j}) : pixel noir pas encore numéroté. C'est un <b>nouveau groupe</b> : n = ${S.n}. On appelle dfs(${i},${j}).`};
+   yield* rec(i,j,S.n);
+   yield {line:3,msg:`Le premier appel est terminé : la pile d'appels est vide, le groupe ${S.n} est fini. On reprend le parcours de l'image.`};
+  }
+  yield {done:1,msg:any?`Terminé : <b>${S.n} groupe(s)</b> trouvé(s). Profondeur maximale de la pile d'appels : ${S.maxS}.`:'L\'image ne contient aucun pixel noir : il n\'y a rien à numéroter.'};
+ }
+
+ return {S,gen:mode==='rec'?recMain():iter()};
+}
+/*ALGO-END*/
+
+const CODE={
+ iter:['L ← matrice de 0 ; n ← 0','pour chaque pixel (i,j) du parcours :','  (si le groupe est fini, on reprend ici)','  si I[i][j] = 1 et L[i][j] = 0 :','    n ← n + 1 ; L[i][j] ← n ; pile ← [(i,j)]','    tant que la pile n\'est pas vide :','      (x,y) ← pile.pop()','      pour chaque voisin (a,b) de (x,y) :','        si I[a][b] = 1 et L[a][b] = 0 :','          L[a][b] ← n ; pile.append((a,b))'],
+ rec:['L ← matrice de 0 ; n ← 0','pour chaque pixel (i,j) du parcours :','  (si le groupe est fini, on reprend ici)','  si I[i][j] = 1 et L[i][j] = 0 :','    n ← n + 1 ; dfs(i, j, n)','','dfs(x, y, label) :','  L[x][y] ← label','  pour chaque voisin (a,b) de (x,y) :','    si I[a][b] = 1 et L[a][b] = 0 :','      dfs(a, b, label)']
+};
+
+const R=10,C=10;
+const $=id=>document.getElementById(id);
+const gridEl=$('grid'),msgEl=$('msg');
+let img=[],run=null,timer=null,history=[],pos=-1,genDone=false;
+
+const parse=rows=>Array.from({length:R},(_,i)=>rows[i]||'').map(r=>[...r.padEnd(C,'.')].slice(0,C).map(c=>c==='#'?1:0));
+const EX=[
+ {n:'Petits groupes',g:()=>parse(['..........','.##....#..','.#.....#..','.......##.','..........','...###....','...#.#....','..........','.#.....##.','.#.....##.'])},
+ {n:'Forme en T',g:()=>parse(['..........','.########.','....#.....','....#.....','....#.....','....#.....','..........','..........','..........','..........'])},
+ {n:'Serpentin',g:()=>parse(['##########','.........#','##########','#.........','##########','.........#','##########','#.........','##########','..........'])},
+ {n:'Diagonale',g:()=>parse(Array.from({length:10},(_,i)=>'.'.repeat(i)+'#'))},
+ {n:'Image vide',g:()=>parse([])}
+];
+
+function build(){gridEl.style.gridTemplateColumns=`repeat(${C},minmax(0,1fr))`;
+ gridEl.innerHTML=Array.from({length:R*C},(_,k)=>`<div class="px" data-k="${k}"></div>`).join('')}
+const key=(i,j)=>i*C+j;
+const col=x=>`hsl(${(x*137.508)%360} 62% 44%)`;
+
+function render(anim){
+ const S=history[pos],cells=gridEl.children,cur=S.cur,nbs=S.nbs,hits=new Set(anim?S.hits:[]);
+ const nk=new Set(nbs.map(([a,b])=>key(a,b))),sk=new Set(S.stack.map(([a,b])=>key(a,b)));
+ for(let i=0;i<R;i++)for(let j=0;j<C;j++){
+  const k=key(i,j),e=cells[k],v=S.L[i][j];
+  e.className='px'+(img[i][j]?' on':'')+(sk.has(k)?' st':'')+(cur&&cur[0]===i&&cur[1]===j?' cur':'')+(nk.has(k)?' nb':'')+(hits.has(k)?' hit':'');
+  e.style.background=v?col(v):'';e.textContent=v||'';
+ }
+ const rec=$('mode').value==='rec';
+ $('stackTitle').textContent=rec?'Pile d\'appels (Python la gère)':'Pile (liste gérée par le programme)';
+ const st=S.stack;
+ $('stack').innerHTML=st.length?st.slice().reverse().map(([a,b],t)=>`<div class="chip${t===0?' top':''}">${rec?`dfs(${a},${b})`:`(${a},${b})`}${t===0?`<small>${rec?'appel en cours':'prochain à sortir'}</small>`:''}</div>`).join(''):'<div class="empty">(vide)</div>';
+ $('sN').textContent=S.n;$('sS').textContent=st.length;$('sM').textContent=S.maxS;
+ $('limit').textContent=rec?'Python limite la pile d\'appels à environ 1000 niveaux. Sur une grande image, un seul groupe peut dépasser cette limite : c\'est la RecursionError.':'Ici la pile est une simple liste : elle n\'a pas de limite fixe, donc pas de RecursionError.';
+ const fin=pos===history.length-1&&genDone;
+ for(const b of ['bStep','bEnd','bPlay'])$(b).disabled=fin;
+ $('bBack').disabled=pos<=0;
+ $('stepInfo').textContent='Étape '+(pos+1);
+ msgEl.innerHTML=S.msg;setLine(S.line);
+}
+function drawCode(){
+ $('code').innerHTML=CODE[$('mode').value].map((t,i)=>`<span data-l="${i+1}">${t.replace(/</g,'&lt;')||' '}</span>`).join('');
+}
+function setLine(n){for(const s of $('code').children)s.classList.toggle('hl',+s.dataset.l===n)}
+
+function snap(y){const S=run.S;
+ return {L:S.L.map(r=>r.slice()),n:S.n,stack:S.stack.map(c=>c.slice()),maxS:S.maxS,
+  cur:y.done?null:(y.cell||null),nbs:y.done?[]:(y.nb||[]),hits:(y.hit||[]).map(c=>key(...c)),
+  msg:y.msg,line:y.line||(pos>=0?history[pos].line:0)}}
+function forward(){
+ if(pos<history.length-1){pos++;return true}
+ if(genDone)return false;
+ const r=run.gen.next();
+ if(r.done||!r.value){genDone=true;return false}
+ history.push(snap(r.value));pos=history.length-1;
+ if(r.value.done)genDone=true;
+ return true}
+function back(){if(pos>0){pos--;return true}return false}
+function reset(){stop();history=[];pos=-1;genDone=false;
+ run=makeRun(img,$('mode').value,+$('vois').value);drawCode();forward();render(true)}
+function stop(){clearInterval(timer);timer=null;$('bPlay').textContent='Lecture auto'}
+function delay(){return Math.round(900/Math.pow(1.6,+$('speed').value-1))}
+function play(){if(timer){stop();return}
+ $('bPlay').textContent='Pause';
+ timer=setInterval(()=>{const m=forward();if(!m)stop();render(m)},delay())}
+$('speed').oninput=()=>{if(timer){stop();play()}};
+$('bStep').onclick=()=>{stop();const m=forward();render(m)};
+$('bBack').onclick=()=>{stop();back();render(false)};
+$('bPlay').onclick=play;
+$('bEnd').onclick=()=>{stop();while(forward());render(false)};
+$('bReset').onclick=reset;
+function choix(segId,hidId){
+ $(segId).onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  $(hidId).value=b.dataset.v;
+  for(const x of $(segId).children)x.setAttribute('aria-checked',x===b);
+  reset()}
+}
+choix('segMode','mode');choix('segVois','vois');
+
+let paint=null;
+gridEl.addEventListener('pointerdown',e=>{const t=e.target.closest('.px');if(!t)return;
+ const k=+t.dataset.k,i=Math.floor(k/C),j=k%C;paint=img[i][j]?0:1;img[i][j]=paint;mark(-1);reset();e.preventDefault()});
+gridEl.addEventListener('pointermove',e=>{if(paint==null)return;
+ const t=document.elementFromPoint(e.clientX,e.clientY)?.closest('.px');if(!t)return;
+ const k=+t.dataset.k,i=Math.floor(k/C),j=k%C;if(img[i][j]!==paint){img[i][j]=paint;reset()}});
+addEventListener('pointerup',()=>paint=null);
+addEventListener('keydown',e=>{if(e.target.closest('select,input'))return;
+ if(e.key==='ArrowRight'){e.preventDefault();stop();const m=forward();render(m)}
+ else if(e.key==='ArrowLeft'){e.preventDefault();stop();back();render(false)}
+ else if(e.key===' '&&!e.target.closest('button')){e.preventDefault();play()}});
+
+function mark(n){[...$('ex').children].forEach((b,i)=>b.classList.toggle('sel',i===n))}
+$('ex').innerHTML=EX.map((x,i)=>`<button data-i="${i}">${x.n}</button>`).join('');
+$('ex').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i;img=EX[i].g();mark(i);reset()};
+build();img=EX[0].g();mark(0);reset();
+</script>
+</body>
+</html>

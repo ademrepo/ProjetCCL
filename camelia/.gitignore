@@ -1,0 +1,10 @@
+
+# Enonce du projet (ne pas pousser)
+Algorithmique_et_Complexit*.pdf
+
+# Python
+__pycache__/
+*.pyc
+
+# Resultats des benchmarks (a ajouter de force : git add -f, une seule personne, pour le CSV final)
+resultats*.csv
