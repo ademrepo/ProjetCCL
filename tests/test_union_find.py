@@ -1,12 +1,12 @@
 """
-Tests de union_find.py.
-Lancer :  python test_union_find.py   (ou  pytest test_union_find.py)
+Tests de ccl/union_find.py.
+Lancer depuis la racine :  pytest tests/test_union_find.py
 """
 import random
 
-from union_find import (ccl_union_find, ccl_union_find_naif,
-                         compter_composantes_ligne_par_ligne,
-                         find_optimise, join_naif, join_optimise)
+from ccl.union_find import (ccl_union_find, ccl_union_find_naif,
+                            compter_composantes_ligne_par_ligne,
+                            find_optimise, join_naif, join_optimise)
 
 VERSIONS = [ccl_union_find_naif, ccl_union_find]
 
@@ -167,29 +167,21 @@ def test_grande_image_sans_recursion():
              for i in range(h)]
     for c in (4, 8):
         assert ccl_union_find(image, c)[1] == 1
-#        assert compter_composantes_ligne_par_ligne(image, c) == 1
+        assert compter_composantes_ligne_par_ligne(image, c) == 1
 
 
-#def test_ligne_par_ligne():
-#    assert compter_composantes_ligne_par_ligne([], 4) == 0
-#    assert compter_composantes_ligne_par_ligne([[]], 8) == 0
-#    for c in (4, 8):
-#        assert compter_composantes_ligne_par_ligne(EXEMPLE, c) == 4
-#    image = [[(i + j + 1) % 2 for j in range(6)] for i in range(6)]
-#    assert compter_composantes_ligne_par_ligne(image, 4) == 18
-#    assert compter_composantes_ligne_par_ligne(image, 8) == 1
-#    random.seed(1)
-#    for _ in range(300):
-#        h, w = random.randint(1, 20), random.randint(1, 20)
-#        d = random.random()
-#        image = [[1 if random.random() < d else 0 for _ in range(w)] for _ in range(h)]
-#        for c in (4, 8):
-#            assert compter_composantes_ligne_par_ligne(image, c) == _nombre_composantes_bfs(image, c)
-#
-#
-#if __name__ == "__main__":
-#    tests = [v for nom, v in list(globals().items()) if nom.startswith("test_")]
-#    for t in tests:
-#        t()
-#        print("OK  ", t.__name__)
-#    print(f"{len(tests)} tests passes")
+def test_ligne_par_ligne():
+    assert compter_composantes_ligne_par_ligne([], 4) == 0
+    assert compter_composantes_ligne_par_ligne([[]], 8) == 0
+    for c in (4, 8):
+        assert compter_composantes_ligne_par_ligne(EXEMPLE, c) == 4
+    image = [[(i + j + 1) % 2 for j in range(6)] for i in range(6)]
+    assert compter_composantes_ligne_par_ligne(image, 4) == 18
+    assert compter_composantes_ligne_par_ligne(image, 8) == 1
+    random.seed(1)
+    for _ in range(300):
+        h, w = random.randint(1, 20), random.randint(1, 20)
+        d = random.random()
+        image = [[1 if random.random() < d else 0 for _ in range(w)] for _ in range(h)]
+        for c in (4, 8):
+            assert compter_composantes_ligne_par_ligne(image, c) == _nombre_composantes_bfs(image, c)
