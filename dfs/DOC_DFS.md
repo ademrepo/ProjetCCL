@@ -9,7 +9,7 @@ Cette partie traite l'étiquetage des composantes connexes (CCL) d'une image bin
 | `dfs_iteratif.py` | La fonction `dfs_iteratif(I, connexite)`, DFS avec une pile gérée à la main |
 | `dfs_recursif.py` | La fonction `dfs_recursif(I, connexite)`, DFS avec une fonction qui s'appelle elle-même |
 | `test_exemple.py` | Vérifie les deux fonctions sur l'exemple 5×6 de l'énoncé et sur quelques cas limites |
-| `bench_dfs.py` | Mesure le temps et la mémoire des deux DFS et écrit un CSV. **Attend le générateur d'images du groupe et le vérificateur** (voir section 9) |
+| `dfs_pas_a_pas.html` | Animation du DFS (itératif et récursif) pour comprendre et présenter : pile, voisins, retour en arrière |
 
 ## 2. Entrée et sortie
 
@@ -147,19 +147,19 @@ Total : O(N) dans les deux cas (sans compter l'image d'entrée, qui est elle aus
 - Pour l'itératif, la pile contient les pixels trouvés mais pas encore traités ; sur un serpentin elle reste très petite. Elle grossit surtout sur des zones larges et pleines, mais reste bornée par le nombre de pixels d'objet puisque chaque pixel y entre au plus une fois.
 - À taille de pile égale, un cadre d'appel récursif coûte beaucoup plus de mémoire qu'un simple couple `(x, y)` dans une liste.
 
-## 9. Mesures : `bench_dfs.py`
+## 9. Mesures : `benchmark/benchmark.py`
 
-- `mesurer_temps` : `time.perf_counter`, on garde le meilleur de 3 répétitions.
-- `mesurer_memoire` : `tracemalloc`, on garde le pic de mémoire alloué pendant l'appel (cela inclut `L` et la pile, pas l'image d'entrée qui existe déjà).
+Les mesures ne sont pas faites dans ce dossier : un benchmark commun (`benchmark/benchmark.py`) lance tous les algorithmes du groupe sur les mêmes images, dont `dfs_iteratif` et `dfs_recursif`.
+
+- Le temps est mesuré avec `time.perf_counter` : on garde le meilleur de 3 répétitions.
+- La mémoire est mesurée avec `tracemalloc` : on garde le pic de mémoire alloué pendant l'appel (cela inclut `L` et la pile, pas l'image d'entrée qui existe déjà).
 - Le temps et la mémoire sont mesurés dans deux appels séparés, car `tracemalloc` ralentit l'exécution.
-- Si le récursif dépasse la limite de Python, la ligne du CSV a des valeurs vides et un message est affiché.
-- Le CSV a les colonnes `algorithme, connexite, H, W, densite, temps_s, memoire_ko`, le même format à utiliser dans tout le groupe pour pouvoir fusionner les résultats.
+- Avant de mesurer, chaque résultat est passé dans le vérificateur (`verificateur/`). Si le résultat est faux, le benchmark s'arrête.
+- Si le DFS récursif dépasse la limite de Python, la ligne du CSV a des valeurs vides (temps et mémoire) et un message est affiché.
+- Le CSV a les colonnes `algorithme, connexite, H, W, densite, temps_s, memoire_ko, image`.
+- Les images viennent du générateur (`generateur/`).
 
-**À faire avant de lancer de vraies mesures :**
-1. Attendre le générateur d'images du groupe pour que tous les algorithmes soient comparés sur les mêmes images.
-2. Passer chaque résultat dans le vérificateur : une mesure faite sur un résultat faux n'a aucune valeur.
-
-`bench_dfs.py` ne contient donc aucun générateur : `benchmark(images, "resultats.csv")` reçoit une liste de `(I, densite)`.
+Lancer : `python benchmark.py` dans le dossier `benchmark`.
 
 ## 10. Tests
 
