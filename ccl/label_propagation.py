@@ -1,5 +1,5 @@
-VOISINS_4 = [(-1, 0), (1, 0), (0, -1), (0, 1)]
-VOISINS_8 = VOISINS_4 + [(-1, -1), (-1, 1), (1, -1), (1, 1)]
+"""Methode naive : propagation des labels par balayages repetes."""
+from .common import VOISINS_4, VOISINS_8
 
 
 def propagation(I, connexite=4, renumeroter=True):

@@ -1,7 +1,7 @@
+"""Verificateur d'etiquetage, independant de l'algorithme utilise."""
 from collections import deque
 
-VOISINS_4 = [(-1, 0), (1, 0), (0, -1), (0, 1)]
-VOISINS_8 = VOISINS_4 + [(-1, -1), (-1, 1), (1, -1), (1, 1)]
+from .common import VOISINS_4, VOISINS_8, valider_image_binaire
 
 
 def verifier(I, L, connexite=4, n=None):
@@ -11,6 +11,7 @@ def verifier(I, L, connexite=4, n=None):
         voisins = VOISINS_8
     else:
         raise ValueError("connexite doit valoir 4 ou 8")
+    valider_image_binaire(I)
 
     H = len(I)
     W = len(I[0]) if H > 0 else 0

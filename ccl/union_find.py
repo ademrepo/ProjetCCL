@@ -22,6 +22,7 @@ Algorithme en deux passes :
     2) On remplace chaque label provisoire par son representant (Find),
        puis on renumerote les representants en 1..k.
 """
+from .common import VOISINS_PRECEDENTS
 
 
 # ----------------------------------------------------------------------
@@ -84,16 +85,6 @@ def join_optimise(parent, rang, a, b):
         parent[rb] = ra
         rang[ra] += 1
     return True
-
-
-# ----------------------------------------------------------------------
-# Voisins deja traites selon la connexite
-# ----------------------------------------------------------------------
-
-VOISINS_PRECEDENTS = {
-    4: [(0, -1), (-1, 0)],                       # gauche, haut
-    8: [(0, -1), (-1, -1), (-1, 0), (-1, 1)],    # + haut-gauche, haut-droite
-}
 
 
 # ----------------------------------------------------------------------
@@ -186,110 +177,109 @@ def ccl_union_find(image, connectivity=4):
 # ----------------------------------------------------------------------
 # Comptage ligne par ligne : memoire O(min(h, w))
 # ----------------------------------------------------------------------
-#
-#def compter_composantes_ligne_par_ligne(image, connectivity=4):
-#    """Compte les composantes sans garder le tableau complet des labels.
-#
-#    On ne garde que les labels de la ligne precedente et un Union-Find
-#    renumerote a chaque ligne (au plus w//2 + 1 labels vivants). On parcourt
-#    l'image dans le sens de sa plus petite dimension (lignes ou colonnes ;
-#    la 4- et la 8-connexite sont symetriques par transposition), donc la
-#    memoire supplementaire est O(min(h, w)) au lieu de O(h * w).
-#
-#    Nombre de composantes = labels crees - unions reussies (chaque union qui
-#    renvoie True fait disparaitre exactement un ensemble)."""
-#    if connectivity not in VOISINS_PRECEDENTS:
-#        raise ValueError("connectivity doit valoir 4 ou 8")
-#
-#    # dimensions de l'image
-#    h = len(image)
-#    if h > 0:
-#        w = len(image[0])
-#    else:
-#        w = 0
-#    if h == 0 or w == 0:
-#        return 0
-#
-#    # on choisit le sens du parcours pour avoir les lignes les plus courtes
-#    if w <= h:
-#        # on balaie les lignes de l'image
-#        par_colonnes = False
-#        nb_lignes = h
-#        largeur = w
-#    else:
-#        # on balaie les colonnes : chaque colonne est traitee comme une ligne
-#        par_colonnes = True
-#        nb_lignes = w
-#        largeur = h
-#
-#    # decalages de colonne des voisins situes sur la ligne du dessus (di == -1)
-#    decalages_haut = []
-#    for di, dj in VOISINS_PRECEDENTS[connectivity]:
-#        if di == -1:
-#            decalages_haut.append(dj)
-#
-#    precedente = [0] * largeur       # labels compacts de la ligne precedente
-#    parent = [0]
-#    rang = [0]
-#    composantes = 0
-#
-#    for i in range(nb_lignes):
-#        courante = [0] * largeur
-#        for j in range(largeur):
-#            # lecture du pixel selon le sens du parcours
-#            if par_colonnes:
-#                valeur = image[j][i]
-#            else:
-#                valeur = image[i][j]
-#            if valeur == 0:
-#                continue
-#
-#            voisins = []
-#            # voisin de gauche
-#            if j > 0:
-#                if courante[j - 1] != 0:
-#                    voisins.append(courante[j - 1])
-#            # voisins de la ligne du dessus
-#            for dj in decalages_haut:
-#                nj = j + dj
-#                if nj >= 0 and nj < largeur:
-#                    if precedente[nj] != 0:
-#                        voisins.append(precedente[nj])
-#
-#            if len(voisins) == 0:
-#                # nouvelle composante
-#                nouveau = len(parent)
-#                parent.append(nouveau)
-#                rang.append(0)
-#                courante[j] = nouveau
-#                composantes += 1
-#            else:
-#                courante[j] = voisins[0]
-#                for k in range(1, len(voisins)):
-#                    fusion = join_optimise(parent, rang, voisins[0], voisins[k])
-#                    if fusion:
-#                        composantes -= 1
-#
-#        # renumerotation compacte : la ligne courante ne garde que des
-#        # labels 1..k avec k <= largeur // 2 + 1, et on repart d'un UF neuf
-#        compact = {}
-#        for j in range(largeur):
-#            if courante[j] != 0:
-#                r = find_optimise(parent, courante[j])
-#                if r not in compact:
-#                    compact[r] = len(compact) + 1
-#                courante[j] = compact[r]
-#
-#        taille = len(compact) + 1        # +1 pour la case 0 (fond)
-#        parent = list(range(taille))     # chaque label est son propre parent
-#        rang = [0] * taille
-#        precedente = courante
-#
-#    return composantes
+def compter_composantes_ligne_par_ligne(image, connectivity=4):
+    """Compte les composantes sans garder le tableau complet des labels.
+
+    On ne garde que les labels de la ligne precedente et un Union-Find
+    renumerote a chaque ligne (au plus w//2 + 1 labels vivants). On parcourt
+    l'image dans le sens de sa plus petite dimension (lignes ou colonnes ;
+    la 4- et la 8-connexite sont symetriques par transposition), donc la
+    memoire supplementaire est O(min(h, w)) au lieu de O(h * w).
+
+    Nombre de composantes = labels crees - unions reussies (chaque union qui
+    renvoie True fait disparaitre exactement un ensemble)."""
+    if connectivity not in VOISINS_PRECEDENTS:
+        raise ValueError("connectivity doit valoir 4 ou 8")
+
+    # dimensions de l'image
+    h = len(image)
+    if h > 0:
+        w = len(image[0])
+    else:
+        w = 0
+    if h == 0 or w == 0:
+        return 0
+
+    # on choisit le sens du parcours pour avoir les lignes les plus courtes
+    if w <= h:
+        # on balaie les lignes de l'image
+        par_colonnes = False
+        nb_lignes = h
+        largeur = w
+    else:
+        # on balaie les colonnes : chaque colonne est traitee comme une ligne
+        par_colonnes = True
+        nb_lignes = w
+        largeur = h
+
+    # decalages de colonne des voisins situes sur la ligne du dessus (di == -1)
+    decalages_haut = []
+    for di, dj in VOISINS_PRECEDENTS[connectivity]:
+        if di == -1:
+            decalages_haut.append(dj)
+
+    precedente = [0] * largeur       # labels compacts de la ligne precedente
+    parent = [0]
+    rang = [0]
+    composantes = 0
+
+    for i in range(nb_lignes):
+        courante = [0] * largeur
+        for j in range(largeur):
+            # lecture du pixel selon le sens du parcours
+            if par_colonnes:
+                valeur = image[j][i]
+            else:
+                valeur = image[i][j]
+            if valeur == 0:
+                continue
+
+            voisins = []
+            # voisin de gauche
+            if j > 0:
+                if courante[j - 1] != 0:
+                    voisins.append(courante[j - 1])
+            # voisins de la ligne du dessus
+            for dj in decalages_haut:
+                nj = j + dj
+                if nj >= 0 and nj < largeur:
+                    if precedente[nj] != 0:
+                        voisins.append(precedente[nj])
+
+            if len(voisins) == 0:
+                # nouvelle composante
+                nouveau = len(parent)
+                parent.append(nouveau)
+                rang.append(0)
+                courante[j] = nouveau
+                composantes += 1
+            else:
+                courante[j] = voisins[0]
+                for k in range(1, len(voisins)):
+                    fusion = join_optimise(parent, rang, voisins[0], voisins[k])
+                    if fusion:
+                        composantes -= 1
+
+        # renumerotation compacte : la ligne courante ne garde que des
+        # labels 1..k avec k <= largeur // 2 + 1, et on repart d'un UF neuf
+        compact = {}
+        for j in range(largeur):
+            if courante[j] != 0:
+                r = find_optimise(parent, courante[j])
+                if r not in compact:
+                    compact[r] = len(compact) + 1
+                courante[j] = compact[r]
+
+        taille = len(compact) + 1        # +1 pour la case 0 (fond)
+        parent = list(range(taille))     # chaque label est son propre parent
+        rang = [0] * taille
+        precedente = courante
+
+    return composantes
 
 
 # ----------------------------------------------------------------------
-# Petit exemple : python union_find.py
+# Petit exemple : python -m ccl.union_find
 # ----------------------------------------------------------------------
 
 if __name__ == "__main__":
