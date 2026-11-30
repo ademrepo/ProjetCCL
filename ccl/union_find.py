@@ -1,27 +1,4 @@
-"""
-Etiquetage des composantes connexes (CCL) par Union-Find.
 
-Image binaire : liste de listes de 0/1 (0 = fond, 1 = objet).
-Resultat : (labels, nombre) ou
-    - labels a les memes dimensions que l'image,
-    - le fond garde le label 0,
-    - les composantes sont numerotees 1..k dans l'ordre ou on les
-      rencontre en parcourant l'image ligne par ligne (comme l'exemple du sujet).
-
-Deux versions :
-    - ccl_union_find_naif : Find sans compression, Union sans critere.
-    - ccl_union_find      : Find avec compression de chemin + Union par rang.
-    + compter_composantes_ligne_par_ligne : comptage seul, memoire O(min(h, w)).
-
-Algorithme en deux passes :
-    1) On parcourt l'image. Pour chaque pixel objet, on regarde ses voisins
-       DEJA traites (gauche, haut ; + haut-gauche, haut-droite en 8-connexite).
-       - aucun voisin etiquete -> nouveau label provisoire
-       - sinon on prend le label d'un voisin et on fusionne (Union) tous
-         les labels voisins, car ils appartiennent a la meme composante.
-    2) On remplace chaque label provisoire par son representant (Find),
-       puis on renumerote les representants en 1..k.
-"""
 from .common import VOISINS_PRECEDENTS
 
 

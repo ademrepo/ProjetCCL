@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Union-Find pas à pas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clair et pédagogique, comme une fiche de TD bien faite
+   IDEA: une feuille quadrillée où l'on étiquette les pixels, à côté du tableau parent dessiné en forêt
+   PICTURE: la grille binaire cliquable et la forêt d'arbres qui évolue, côte à côte
+   COLOUR and TYPE: panneau acier, blanc, rouge pour le pixel courant, une teinte par ensemble; Inter Tight + Inter + JetBrains Mono pour le code
+   LAYOUT: commandes en tête, grille à gauche, forêt et tableaux à droite, code et comparaison dessous */
+:root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--panel:light-dark(#fff,#1f2327);--ink:light-dark(#0d0f11,#eef1f3);--mute:light-dark(#56606a,#9aa4ad);--line:light-dark(#b9c2ca,#353b41);--red:#e8251a;--off:light-dark(#eef1f3,#262b30);--obj:light-dark(#4a535c,#7a858f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+pre,code,.px,table{font-variant-ligatures:none}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(18px,3vw,36px) max(4vw,16px);max-width:1240px;margin:0 auto}
+h1{font:700 clamp(28px,4vw,42px)/1.05 "Inter Tight",sans-serif;margin:0 0 6px;text-wrap:balance}
+h2{font:600 17px/1.2 "Inter Tight",sans-serif;margin:0 0 10px}
+.sub{color:var(--mute);margin:0;max-width:75ch}
+.main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;margin-top:14px}
+.row2{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;margin-top:16px}
+.card{background:var(--panel);border-radius:10px;padding:16px;box-shadow:0 1px 0 var(--line)}
+.ctrl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px}
+.ctrl label{font-size:14px;color:var(--mute);display:flex;gap:6px;align-items:center}
+button,select,input[type=number]{font:600 15px Inter,sans-serif;min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+input[type=number]{width:4.2em;padding:0 8px;font-size:16px}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button.pri{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-width:44px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--panel)}
+#grid{display:grid;gap:3px;user-select:none;touch-action:none;margin:0 auto;max-width:560px}
+.px{aspect-ratio:1;border-radius:4px;background:var(--off);border:1px solid var(--line);display:grid;place-items:center;font:500 clamp(10px,1.6vw,15px)/1 "JetBrains Mono",monospace;color:#fff;cursor:pointer}
+.px.on{background:var(--obj)}
+.px.cur{outline:3px solid var(--red);outline-offset:1px;position:relative;z-index:1}
+.px.nb{box-shadow:inset 0 0 0 3px var(--red)}
+.px.fin{border-radius:50%}
+.hint{font-size:13px;color:var(--mute);margin:8px 0 0;text-align:center}
+.msg{min-height:5.2em;margin:14px 0 0;padding:12px 14px;border-radius:8px;background:var(--off);font-size:15px}
+.msg b{color:var(--red)}
+.phase{font:600 13px Inter,sans-serif;color:var(--mute);margin-bottom:4px}
+.bar{height:6px;border-radius:3px;background:var(--off);margin-top:10px;overflow:hidden}.bar i{display:block;height:100%;background:var(--red);width:0}
+#forest{width:100%;max-height:330px;display:block}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;font:500 14px/1 "JetBrains Mono",monospace}
+.pt th{font:600 13px/1 Inter,sans-serif;color:var(--mute);text-align:left;padding:6px 10px 6px 0;white-space:nowrap}
+.pt td{padding:6px 0;min-width:2.3em;text-align:center;border:1px solid var(--line)}
+.pt td.ch{background:color-mix(in srgb,var(--red) 28%,transparent)}
+.pt td.root{font-weight:700;text-decoration:underline}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:12px}
+.stats div{background:var(--off);border-radius:8px;padding:8px 10px;font-size:13px;color:var(--mute)}
+.stats b{display:block;font:700 22px/1.1 "Inter Tight",sans-serif;color:var(--ink)}
+pre{margin:0;font:500 13px/1.5 "JetBrains Mono",monospace;overflow-x:auto;padding:10px 0}
+pre span{display:block;padding:0 10px;border-left:3px solid transparent;white-space:pre}
+pre span.hl{background:color-mix(in srgb,var(--red) 18%,transparent);border-left-color:var(--red)}
+#ufcode.used{box-shadow:inset 0 0 0 2px var(--red);border-radius:8px}
+.cmp{width:100%;font:500 14px/1.3 Inter,sans-serif}
+.cmp th,.cmp td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right}
+.cmp td{font-family:"JetBrains Mono",monospace}
+.cmp th:first-child,.cmp td:first-child{text-align:left;font-family:Inter,sans-serif}
+.note{font-size:13px;color:var(--mute);margin:10px 0 0}
+@media(max-width:860px){.main,.row2{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:no-preference){.bar i{transition:width .2s}}
+</style>
+</head>
+<body>
+<div class="band">
+<h1>Ton Union-Find, pixel par pixel</h1>
+<p class="sub">Étiquetage des composantes connexes en deux passes, exactement comme <code>ccl_deux_passes</code> : labels provisoires et <code>join</code> en passe 1, <code>find</code> et renumérotation 1..k en passe 2. Dessine ton image (clic ou glisser), puis avance pas à pas.</p>
+
+<div class="ctrl">
+  <label>Exemple <select id="preset"></select></label>
+  <label>Lignes <input type="number" id="hh" min="1" max="16"></label>
+  <label>Colonnes <input type="number" id="ww" min="1" max="16"></label>
+  <div class="seg" role="group" aria-label="Connexité"><button data-c="4">4-connexe</button><button data-c="8">8-connexe</button></div>
+  <div class="seg" role="group" aria-label="Version"><button data-o="0">Naïf</button><button data-o="1">Optimisé</button></div>
+</div>
+<div class="ctrl">
+  <button id="bFirst" title="Début (Origine)">⏮ Début</button>
+  <button id="bPrev" title="Pas précédent (←)">◀ Pas</button>
+  <button id="bNext" class="pri" title="Pas suivant (→)">Pas ▶</button>
+  <button id="bPlay" title="Lecture auto (espace)">Lecture</button>
+  <button id="bLast" title="Fin">Fin ⏭</button>
+  <label>Vitesse <input type="range" id="speed" min="1" max="10" value="5"></label>
+</div>
+
+<div class="main">
+  <div class="card">
+    <div id="grid"></div>
+    <p class="hint" id="hint"></p>
+    <div class="msg"><div class="phase" id="phase"></div><div id="msg"></div></div>
+    <div class="bar"><i id="prog"></i></div>
+  </div>
+  <div class="card">
+    <h2>Forêt des labels provisoires</h2>
+    <svg id="forest" role="img" aria-label="Forêt Union-Find"></svg>
+    <div class="scroll" style="margin-top:8px"><table class="pt" id="ptab"></table></div>
+    <div class="stats" id="stats"></div>
+  </div>
+</div>
+
+<div class="row2">
+  <div class="card">
+    <h2>Le code exécuté</h2>
+    <pre id="algo"></pre>
+    <pre id="ufcode"></pre>
+  </div>
+  <div class="card">
+    <h2>Naïf contre optimisé sur cette image</h2>
+    <table class="cmp" id="cmp"></table>
+    <p class="note">Un « pas de find » est un passage <code>x = parent[x]</code> en remontant vers la racine. Une réécriture est une affectation <code>parent[x] = racine</code> de la compression de chemin. Les deux versions donnent toujours les mêmes labels finaux : seule la forme des arbres change. Essaie l'exemple « Escalier » : en naïf, chaque join accroche l'ancienne racine sous le nouveau label et la forêt devient une chaîne de hauteur 10, contre 1 avec l'union par rang.</p>
+  </div>
+</div>
+</div>
+
+<script>
+{
+const OFF={4:[[0,-1],[-1,0]],8:[[0,-1],[-1,-1],[-1,0],[-1,1]]};
+const NOMS={'0,-1':'gauche','-1,-1':'haut-gauche','-1,0':'haut','-1,1':'haut-droite'};
+function run(img,conn,opt,rec){
+  const h=img.length,w=h?img[0].length:0;
+  const L=img.map(r=>r.map(()=>0)),parent=[0],rang=[0];
+  let next=1;
+  const c={fc:0,fs:0,rw:0,ok:0,ko:0,hmax:0};
+  const steps=[];
+  const snap=o=>{if(rec)steps.push(Object.assign({L:L.map(r=>r.slice()),P:parent.slice(),R:rang.slice(),c:Object.assign({},c)},o))};
+  const find=x=>{
+    c.fc++;const path=[x],comp=[];
+    if(!opt){while(parent[x]!==x){x=parent[x];c.fs++;path.push(x)}return{r:x,path,comp}}
+    let r=x;while(parent[r]!==r){r=parent[r];c.fs++;path.push(r)}
+    while(parent[x]!==r){const s=parent[x];parent[x]=r;c.rw++;comp.push(x);x=s}
+    return{r,path,comp};
+  };
+  const height=()=>{let m=0;for(let x=1;x<parent.length;x++){let d=0,y=x;while(parent[y]!==y){y=parent[y];d++}if(d>m)m=d}return m};
+  snap({ph:0,key:'start',msg:"Image prête. Passe 1 : on parcourt l'image ligne par ligne et on regarde les voisins <b>déjà traités</b> de chaque pixel objet."});
+  for(let i=0;i<h;i++)for(let j=0;j<w;j++){
+    if(img[i][j]===0)continue;
+    const nb=[],vois=[];
+    for(const [di,dj] of OFF[conn]){const ni=i+di,nj=j+dj;
+      if(ni>=0&&ni<h&&nj>=0&&nj<w){nb.push([ni,nj]);if(L[ni][nj]!==0)vois.push(L[ni][nj])}}
+    const vtxt=vois.length?'['+vois.join(', ')+']':'[] (aucun)';
+    if(!vois.length){
+      const l=next++;L[i][j]=l;parent.push(l);rang.push(0);
+      snap({ph:1,i,j,nb,key:'new',path:[l],chg:[l],msg:`Pixel (${i}, ${j}) : voisins = ${vtxt}. Nouvelle composante : label provisoire <b>${l}</b>, parent[${l}] = ${l}.`});
+    }else{
+      L[i][j]=vois[0];
+      snap({ph:1,i,j,nb,key:'take',path:[vois[0]],chg:[],msg:`Pixel (${i}, ${j}) : voisins = ${vtxt}. On prend le premier : labels[${i}][${j}] = <b>${vois[0]}</b>.`+(vois.length>1?` Il reste ${vois.length-1} join à faire.`:'')});
+      for(let k=1;k<vois.length;k++){
+        const a=vois[0],b=vois[k];
+        const A=find(a),B=find(b),ra=A.r,rb=B.r;
+        let chg=[],res;
+        const ft=F=>F.path.join(' → ')+(F.comp.length?` (compression : ${F.comp.join(', ')} → ${F.r})`:'');
+        if(ra===rb){c.ko++;res=`même racine ${ra} : <b>déjà réunis</b>, rien à faire (renvoie False).`}
+        else{
+          if(opt){
+            if(rang[ra]<rang[rb]){parent[ra]=rb;chg=[ra];res=`rang[${ra}] = ${rang[ra]} &lt; rang[${rb}] = ${rang[rb]} : parent[${ra}] = <b>${rb}</b>.`}
+            else if(rang[ra]>rang[rb]){parent[rb]=ra;chg=[rb];res=`rang[${ra}] = ${rang[ra]} &gt; rang[${rb}] = ${rang[rb]} : parent[${rb}] = <b>${ra}</b>.`}
+            else{parent[rb]=ra;rang[ra]++;chg=[rb];res=`rangs égaux : parent[${rb}] = <b>${ra}</b> et rang[${ra}] passe à ${rang[ra]}.`}
+          }else{parent[rb]=ra;chg=[rb];res=`sans critère : parent[${rb}] = <b>${ra}</b>.`}
+          c.ok++;
+        }
+        chg=chg.concat(A.comp,B.comp);
+        c.hmax=Math.max(c.hmax,height());
+        snap({ph:1,i,j,nb,key:'join',path:A.path.concat(B.path),chg,msg:`join(${a}, ${b}) : find(${a}) = ${ft(A)} ; find(${b}) = ${ft(B)} ; ${res}`});
+      }
+    }
+  }
+  const nl=new Map(),inv=[0];
+  for(let i=0;i<h;i++)for(let j=0;j<w;j++){
+    const l=L[i][j];if(l===0)continue;
+    const F=find(l);let neu=false;
+    if(!nl.has(F.r)){nl.set(F.r,nl.size+1);inv.push(F.r);neu=true}
+    L[i][j]=nl.get(F.r);
+    snap({ph:2,i,j,idx:i*w+j,inv:inv.slice(),key:neu?'p2new':'p2',path:F.path,chg:F.comp,msg:`Passe 2, pixel (${i}, ${j}) : find(${l}) = ${F.path.join(' → ')}${F.comp.length?` (compression : ${F.comp.join(', ')})`:''}. `+(neu?`Racine ${F.r} jamais vue : elle devient la composante <b>${nl.get(F.r)}</b>.`:`Racine ${F.r} déjà numérotée : composante <b>${nl.get(F.r)}</b>.`)});
+  }
+  snap({ph:3,idx:h*w,inv:inv.slice(),key:'done',path:[],chg:[],msg:`Terminé : <b>${nl.size} composante${nl.size>1?'s':''}</b> en ${conn}-connexité, à partir de ${next-1} labels provisoires (${next-1} − ${c.ok} unions réussies = ${nl.size}).`});
+  return{L,k:nl.size,c,labels:next-1,steps};
+}
+
+const PRESETS={
+ sujet:{n:"Exemple du sujet (5×6)",g:["110010","100110","000000","110100","010110"]},
+ u:{n:"Un U",g:["1100011","1100011","1100011","1100011","1111111","0111110"]},
+ spirale:{n:"Une spirale",g:["111111111","000000001","111111101","100000101","101110101","101000101","101111101","100000001","111111111"]},
+ peigne:{n:"Un peigne",g:["10101010101","10101010101","10101010101","11111111111"]},
+ escalier:{n:"Escalier (pire cas du naïf)",g:["000000000001","000000000011","000000000110","000000001100","000000011000","000000110000","000001100000","000011000000","000110000000","001100000000","011000000000"]},
+ diag:{n:"Diagonales (4 vs 8)",g:["100001","010010","001100","001100","010010","100001"]},
+ vide:{n:"Grille vide 8×8",g:Array(8).fill("00000000")}
+};
+const $=id=>document.getElementById(id);
+let img=[],conn=4,opt=true,tr=null,s=0,timer=null,paint=null;
+const hue=r=>`hsl(${(r*137.508+200)%360} 62% 44%)`;
+const ALGO=[
+ ["for i in range(h):",""],["    for j in range(w):",""],
+ ["        if image[i][j] == 0: continue",""],
+ ["        voisins = labels non nuls des voisins deja traites","nb"],
+ ["        if len(voisins) == 0:","new"],
+ ["            labels[i][j] = prochain_label","new"],
+ ["            parent.append(prochain_label); rang.append(0)","new"],
+ ["            prochain_label += 1","new"],
+ ["        else:","take"],
+ ["            labels[i][j] = voisins[0]","take"],
+ ["            for k in range(1, len(voisins)):","join"],
+ ["                join(parent, rang, voisins[0], voisins[k])","join"],
+ ["# passe 2",""],
+ ["for i, j in les pixels objet :",""],
+ ["    racine = find(parent, labels[i][j])","p2"],
+ ["    if racine not in nouveau_label:","p2new"],
+ ["        nouveau_label[racine] = len(nouveau_label) + 1","p2new"],
+ ["    labels[i][j] = nouveau_label[racine]","p2"],
+ ["return labels, len(nouveau_label)","done"]];
+const UF={0:`def find_naif(parent, x):
+    while parent[x] != x:
+        x = parent[x]
+    return x
+
+def join_naif(parent, a, b):
+    ra = find_naif(parent, a); rb = find_naif(parent, b)
+    if ra == rb: return False
+    parent[rb] = ra
+    return True`,1:`def find_optimise(parent, x):
+    racine = x
+    while parent[racine] != racine:      # passe 1
+        racine = parent[racine]
+    while parent[x] != racine:           # passe 2 : compression
+        suivant = parent[x]; parent[x] = racine; x = suivant
+    return racine
+
+def join_optimise(parent, rang, a, b):
+    ra = find_optimise(parent, a); rb = find_optimise(parent, b)
+    if ra == rb: return False
+    if rang[ra] < rang[rb]:   parent[ra] = rb
+    elif rang[ra] > rang[rb]: parent[rb] = ra
+    else: parent[rb] = ra; rang[ra] += 1
+    return True`};
+const esc=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+function load(k){img=PRESETS[k].g.map(r=>[...r].map(Number));rebuild()}
+function rebuild(){stop();$('hh').value=img.length;$('ww').value=img[0].length;tr=run(img,conn,opt,true);s=0;compare();render()}
+function resize(){
+  const h=Math.max(1,Math.min(16,+$('hh').value||1)),w=Math.max(1,Math.min(16,+$('ww').value||1));
+  img=Array.from({length:h},(_,i)=>Array.from({length:w},(_,j)=>img[i]&&img[i][j]?1:0));rebuild();
+}
+function rootOf(P,x){while(P[x]!==x)x=P[x];return x}
+
+function render(){
+  const st=tr.steps[s],prev=tr.steps[Math.max(0,s-1)],h=img.length,w=img[0].length;
+  const g=$('grid');g.style.gridTemplateColumns=`repeat(${w},minmax(0,1fr))`;
+  const nb=new Set((st.nb||[]).map(p=>p.join(',')));
+  let html='';
+  for(let i=0;i<h;i++)for(let j=0;j<w;j++){
+    const l=st.L[i][j],on=img[i][j];let cls='px'+(on?' on':''),sty='',txt='';
+    if(l){
+      const fin=st.ph>=2&&i*w+j<=st.idx;
+      const r=fin?st.inv[l]:rootOf(st.P,l);
+      sty=`background:${hue(r)}`;txt=l;if(fin)cls+=' fin';
+    }
+    if(st.i===i&&st.j===j&&st.ph<3)cls+=' cur';
+    if(nb.has(i+','+j)&&st.ph===1)cls+=' nb';
+    html+=`<div class="${cls}" data-i="${i}" data-j="${j}" style="${sty}">${txt}</div>`;
+  }
+  g.innerHTML=html;
+  g.classList.toggle('locked',s>0);
+  $('hint').textContent=s===0?'Clique ou glisse sur la grille pour dessiner. Contour rouge : pixel courant ; bord rouge intérieur : voisins déjà traités ; ronds : labels finaux.':'Revenir au début (⏮) pour redessiner, ou clique sur la grille pour repartir.';
+  $('phase').textContent=['Départ','Passe 1 : labels provisoires et équivalences','Passe 2 : find et renumérotation','Résultat'][st.ph]+` · étape ${s} / ${tr.steps.length-1}`;
+  $('msg').innerHTML=st.msg;
+  $('prog').style.width=(100*s/Math.max(1,tr.steps.length-1))+'%';
+  // code
+  const key=st.key;
+  $('algo').innerHTML=ALGO.map(([t,k])=>`<span class="${k&&(k===key||(k==='p2'&&key==='p2new')||(k==='nb'&&(key==='new'||key==='take')))?'hl':''}">${esc(t)}</span>`).join('');
+  $('ufcode').innerHTML=UF[opt?1:0].split('\n').map(t=>`<span>${esc(t)}</span>`).join('');
+  $('ufcode').classList.toggle('used',key==='join'||key==='p2'||key==='p2new');
+  // table
+  const n=st.P.length-1,chg=new Set(st.chg||[]),pchg=i=>prev.P[i]!==st.P[i]||chg.has(i);
+  if(!n){$('ptab').innerHTML='<tr><th>Aucun label pour l\'instant</th></tr>'}
+  else{
+    const idx=[...Array(n)].map((_,k)=>k+1);
+    $('ptab').innerHTML=`<tr><th>label</th>${idx.map(i=>`<td class="${st.P[i]===i?'root':''}">${i}</td>`).join('')}</tr>
+<tr><th>parent</th>${idx.map(i=>`<td class="${pchg(i)?'ch':''}">${st.P[i]}</td>`).join('')}</tr>`+
+    (opt?`<tr><th>rang</th>${idx.map(i=>`<td class="${prev.R[i]!==st.R[i]?'ch':''}">${st.R[i]}</td>`).join('')}</tr>`:'');
+  }
+  const c=st.c,roots=[...Array(n)].filter((_,k)=>st.P[k+1]===k+1).length;
+  $('stats').innerHTML=[[n,'labels provisoires'],[roots,'ensembles (racines)'],[c.fc,'appels à find'],[c.fs,'pas de find'],[c.rw,'réécritures (compression)'],[c.ok,'unions réussies'],[c.ko,'unions ignorées']].map(([v,t])=>`<div><b>${v}</b>${t}</div>`).join('');
+  forest(st);
+}
+
+function forest(st){
+  const P=st.P,R=st.R,n=P.length-1,sv=$('forest');
+  if(!n){sv.setAttribute('viewBox','0 0 300 60');sv.innerHTML='<text x="150" y="35" text-anchor="middle" font-size="14" fill="currentColor" opacity=".6">La forêt apparaîtra ici</text>';return}
+  const kids=[...Array(n+1)].map(()=>[]),roots=[];
+  for(let x=1;x<=n;x++)(P[x]===x?roots:kids[P[x]]).push(x);
+  const pos=[];let col=0,md=0;
+  const lay=(x,d)=>{md=Math.max(md,d);if(!kids[x].length)pos[x]={x:col++,d};else{kids[x].forEach(k=>lay(k,d+1));const xs=kids[x].map(k=>pos[k].x);pos[x]={x:(Math.min(...xs)+Math.max(...xs))/2,d}}};
+  roots.forEach(r=>{lay(r,0);col+=.5});
+  const S=46,W=Math.max(300,(col-.5)*S+S),H=(md+1)*62+20,X=x=>x*S+S/2+(W-((col-.5)*S+S))/2,Y=d=>d*62+30;
+  const path=new Set(st.path||[]),chg=new Set(st.chg||[]);
+  let e='',v='';
+  for(let x=1;x<=n;x++){
+    if(P[x]!==x){const a=pos[x],b=pos[P[x]];const hot=chg.has(x);
+      e+=`<line x1="${X(a.x)}" y1="${Y(a.d)-17}" x2="${X(b.x)}" y2="${Y(b.d)+17}" stroke="${hot?'#e8251a':'currentColor'}" stroke-opacity="${hot?1:.45}" stroke-width="${hot?3:1.6}" marker-end="url(#ar${hot?'h':''})"/>`}
+    const p=pos[x],r=rootOf(P,x);
+    v+=`<circle cx="${X(p.x)}" cy="${Y(p.d)}" r="16" fill="${hue(r)}" stroke="${path.has(x)?'#e8251a':'none'}" stroke-width="4"/><text x="${X(p.x)}" y="${Y(p.d)+5}" text-anchor="middle" font-size="14" font-weight="600" fill="#fff">${x}</text>`;
+    if(opt&&P[x]===x)v+=`<text x="${X(p.x)+20}" y="${Y(p.d)-12}" font-size="11" fill="currentColor" opacity=".7">r${R[x]}</text>`;
+  }
+  sv.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  sv.innerHTML=`<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor" fill-opacity=".6"/></marker><marker id="arh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#e8251a"/></marker></defs>${e}${v}`;
+}
+
+function compare(){
+  const a=run(img,conn,false,false),b=run(img,conn,true,false);
+  const rows=[['Labels provisoires',a.labels,b.labels],['Appels à find',a.c.fc,b.c.fc],['Pas de find',a.c.fs,b.c.fs],['Réécritures (compression)',a.c.rw,b.c.rw],['Unions réussies',a.c.ok,b.c.ok],['Unions ignorées',a.c.ko,b.c.ko],['Hauteur max d\'un arbre',a.c.hmax,b.c.hmax],['Composantes',a.k,b.k]];
+  $('cmp').innerHTML=`<tr><th>${conn}-connexité</th><th>Naïf</th><th>Optimisé</th></tr>`+rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('');
+}
+
+function go(k){s=Math.max(0,Math.min(tr.steps.length-1,k));render()}
+function stop(){clearInterval(timer);timer=null;$('bPlay').textContent='Lecture'}
+function play(){if(timer){stop();return}if(s>=tr.steps.length-1)s=0;$('bPlay').textContent='Pause';
+  timer=setInterval(()=>{if(s>=tr.steps.length-1){stop();return}go(s+1)},1100-100*+$('speed').value)}
+function syncSeg(){document.querySelectorAll('[data-c]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.c===conn));document.querySelectorAll('[data-o]').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.o==='1')===opt))}
+
+$('preset').innerHTML=Object.entries(PRESETS).map(([k,p])=>`<option value="${k}">${p.n}</option>`).join('');
+$('preset').onchange=e=>load(e.target.value);
+$('hh').onchange=resize;$('ww').onchange=resize;
+document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{conn=+b.dataset.c;syncSeg();rebuild()});
+document.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{opt=b.dataset.o==='1';syncSeg();rebuild()});
+$('bFirst').onclick=()=>{stop();go(0)};$('bPrev').onclick=()=>{stop();go(s-1)};$('bNext').onclick=()=>{stop();go(s+1)};
+$('bLast').onclick=()=>{stop();go(tr.steps.length-1)};$('bPlay').onclick=play;
+$('speed').oninput=()=>{if(timer){stop();play()}};
+const cell=e=>{const t=document.elementFromPoint(e.clientX,e.clientY);return t&&t.classList.contains('px')?t:null};
+const grid=$('grid');
+grid.addEventListener('pointerdown',e=>{const t=cell(e);if(!t)return;e.preventDefault();
+  const i=+t.dataset.i,j=+t.dataset.j;paint=img[i][j]?0:1;img[i][j]=paint;
+  if(s>0){stop();s=0}rebuild();});
+grid.addEventListener('pointermove',e=>{if(paint===null)return;const t=cell(e);if(!t)return;const i=+t.dataset.i,j=+t.dataset.j;if(img[i][j]!==paint){img[i][j]=paint;rebuild()}});
+addEventListener('pointerup',()=>paint=null);
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT')return;
+  if(e.key==='ArrowRight'){stop();go(s+1)}else if(e.key==='ArrowLeft'){stop();go(s-1)}else if(e.key===' '){e.preventDefault();play()}else if(e.key==='Home'){stop();go(0)}else if(e.key==='End'){stop();go(tr.steps.length-1)}});
+syncSeg();load('sujet');
+}
+</script>
+</body>
+</html>
