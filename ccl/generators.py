@@ -1,3 +1,4 @@
+"""Generateurs d'images binaires de test."""
 import random
 
 
@@ -49,13 +50,19 @@ def densite(I):
     return sum(sum(ligne) for ligne in I) / (H * W)
 
 
-def jeu_standard(taille, seed=0):
-    images = []
+def fabriques_jeu_standard(taille, seed=0):
+    """Dictionnaire nom -> fonction sans argument qui construit l'image.
+    Permet de ne construire qu'une seule image du jeu standard (benchmark)."""
+    fabriques = {}
     for d in (0.1, 0.3, 0.5, 0.7, 0.9):
-        images.append((f"aleatoire_{d}", image_aleatoire(taille, taille, d, seed)))
-    images.append(("damier", damier(taille, taille)))
-    images.append(("points_isoles", points_isoles(taille, taille)))
-    images.append(("bloc_plein", bloc_plein(taille, taille)))
-    images.append(("serpentin", serpentin(taille, taille)))
-    images.append(("rectangles", rectangles(taille, taille, max(1, taille // 5), seed)))
-    return images
+        fabriques[f"aleatoire_{d}"] = lambda d=d: image_aleatoire(taille, taille, d, seed)
+    fabriques["damier"] = lambda: damier(taille, taille)
+    fabriques["points_isoles"] = lambda: points_isoles(taille, taille)
+    fabriques["bloc_plein"] = lambda: bloc_plein(taille, taille)
+    fabriques["serpentin"] = lambda: serpentin(taille, taille)
+    fabriques["rectangles"] = lambda: rectangles(taille, taille, max(1, taille // 5), seed)
+    return fabriques
+
+
+def jeu_standard(taille, seed=0):
+    return [(nom, creer()) for nom, creer in fabriques_jeu_standard(taille, seed).items()]

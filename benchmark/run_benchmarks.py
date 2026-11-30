@@ -1,86 +1,261 @@
+"""Benchmark de tous les algorithmes de ccl.ALGORITHMS : temps et memoire.
+
+Lancer depuis la racine du projet :
+
+    python -m benchmark.run_benchmarks --rapide     # essai en petites tailles
+    python -m benchmark.run_benchmarks              # mesures completes
+
+Chaque cas (algorithme, image, connexite) tourne dans un processus separe,
+et dans un thread a grande pile (pour le DFS recursif) :
+  - un depassement de pile qui tue le processus n'arrete pas le benchmark
+    (le cas est note "echec") ;
+  - le pic de memoire du processus repart de zero a chaque cas.
+Voir docs/benchmark.md pour la methode et les limites des mesures.
+"""
+import argparse
 import csv
+import json
 import os
+import subprocess
 import sys
+import tempfile
+import threading
 import time
 import tracemalloc
 
 ICI = os.path.dirname(os.path.abspath(__file__))
-for dossier in ("dfs", "algo-naif", "generateur", "verificateur"):
-    sys.path.insert(0, os.path.join(ICI, "..", dossier))
+RACINE = os.path.dirname(ICI)
+if RACINE not in sys.path:
+    sys.path.insert(0, RACINE)
 
-from dfs_iteratif import dfs_iteratif
-from dfs_recursif import dfs_recursif
-from propagation import propagation
-from generateur import jeu_standard, densite
-from verificateur import verifier
+from ccl import ALGORITHMS, verifier
+from ccl.generators import fabriques_jeu_standard, densite
 
-# Chaque algorithme est une fonction f(I, connexite) qui renvoie (L, n).
-ALGOS = {
-    "dfs_iteratif": dfs_iteratif,
-    "dfs_recursif": dfs_recursif,
-    "propagation": propagation,
-}
-# TODO : ajouter l'Union-Find quand il sera pousse, avec la meme signature :
-# from union_find import union_find
-# ALGOS["union_find"] = union_find
-
-TAILLES = (20, 50, 100, 200)
-TAILLE_MAX = {"propagation": 200}
+TAILLES = (50, 100, 200, 500, 1000)
+TAILLES_RAPIDES = (20, 50)
+TAILLE_MAX = {"propagation": 200}     # trop lent au-dela
 REPETITIONS = 3
-FICHIER = os.path.join(ICI, "resultats.csv")
-COLONNES = ["algorithme", "connexite", "H", "W", "densite", "temps_s", "memoire_ko", "image"]
+DELAI_S = 180                         # delai maximal par cas, toutes mesures comprises
+PILES_MIO = (512, 256, 128, 64)       # tailles de pile essayees, de la plus grande a la plus petite
+SORTIES = os.path.join(ICI, "results")
+FICHIER_CSV = "resultats.csv"
+COLONNES = ["algorithme", "connexite", "H", "W", "densite", "image", "statut", "detail",
+            "temps_s", "memoire_tracemalloc_ko", "memoire_processus_ko"]
 
 
-def mesurer_temps(algo, I, connexite):
+# ----------------------------------------------------------------------
+# Memoire du processus
+# ----------------------------------------------------------------------
+
+def memoire_courante():
+    """Memoire residente actuelle du processus, en octets."""
+    import psutil
+    return psutil.Process().memory_info().rss
+
+
+def pic_memoire():
+    """Pic de memoire residente depuis le debut du processus, en octets.
+    resource sous Linux et macOS, psutil sous Windows (resource n'y existe pas)."""
+    try:
+        import resource
+    except ImportError:
+        import psutil
+        return psutil.Process().memory_info().peak_wset
+    pic = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    return pic if sys.platform == "darwin" else pic * 1024    # ko sous Linux
+
+
+# ----------------------------------------------------------------------
+# Processus fils : mesure d'un seul cas
+# ----------------------------------------------------------------------
+
+def mesurer_temps(algo, image, connexite, repetitions):
+    """Meilleur temps. Rien d'autre que l'appel n'est chronometre."""
     meilleur = None
-    for _ in range(REPETITIONS):
+    for _ in range(repetitions):
         debut = time.perf_counter()
-        algo(I, connexite)
+        algo(image, connexite)
         duree = time.perf_counter() - debut
         if meilleur is None or duree < meilleur:
             meilleur = duree
     return meilleur
 
 
-def mesurer_memoire(algo, I, connexite):
+def mesurer_memoire_tracemalloc(algo, image, connexite):
     tracemalloc.start()
     try:
-        algo(I, connexite)
+        algo(image, connexite)
         _, pic = tracemalloc.get_traced_memory()
     finally:
         tracemalloc.stop()
     return pic / 1024
 
 
-def lancer(tailles=TAILLES, fichier=FICHIER):
-    nb_lignes = 0
-    nb_plantes = 0
-    with open(fichier, "w", newline="") as f:
-        out = csv.writer(f)
-        out.writerow(COLONNES)
+def mesures(cas, noter):
+    """Execute les mesures d'un cas et les note au fur et a mesure : si le
+    processus est interrompu, les mesures deja faites sont conservees."""
+    algo = ALGORITHMS[cas["algorithme"]]
+    connexite = cas["connexite"]
+    image = fabriques_jeu_standard(cas["taille"], cas["graine"])[cas["image"]]()
+    noter(densite=densite(image))
+
+    # 1) pic memoire du processus : au tout premier appel, avant le verificateur
+    noter(etape="memoire du processus")
+    avant = memoire_courante()
+    labels, n = algo(image, connexite)
+    noter(memoire_processus_ko=max(0, pic_memoire() - avant) / 1024)
+
+    # 2) verification du resultat (hors mesure)
+    noter(etape="verification")
+    ok, message = verifier(image, labels, connexite, n)
+    if not ok:
+        noter(statut="faux", detail=message)
+        return
+    del labels
+
+    # 3) temps
+    noter(etape="temps")
+    noter(temps_s=mesurer_temps(algo, image, connexite, cas["repetitions"]))
+
+    # 4) tracemalloc en dernier : tres lent quand la recursion est profonde
+    if cas["tracemalloc"]:
+        noter(etape="tracemalloc")
+        noter(memoire_tracemalloc_ko=mesurer_memoire_tracemalloc(algo, image, connexite))
+    noter(statut="ok")
+
+
+def choisir_grande_pile():
+    """Fixe la plus grande taille de pile acceptee pour les prochains threads."""
+    for mio in PILES_MIO:
+        try:
+            threading.stack_size(mio * 1024 * 1024)
+            return
+        except (ValueError, RuntimeError, MemoryError, OSError):
+            pass
+
+
+def processus_fils(cas, fichier_mesures):
+    def noter(**valeurs):
+        with open(fichier_mesures, "a", encoding="utf-8") as f:
+            f.write(json.dumps(valeurs) + "\n")
+
+    def cible():
+        try:
+            mesures(cas, noter)
+        except (RecursionError, MemoryError) as erreur:
+            noter(statut="echec", detail=type(erreur).__name__)
+        except Exception as erreur:
+            noter(statut="erreur", detail=f"{type(erreur).__name__}: {erreur}")
+
+    # au plus un appel recursif par pixel, plus une marge
+    sys.setrecursionlimit(cas["taille"] * cas["taille"] + 1000)
+    choisir_grande_pile()
+    fil = threading.Thread(target=cible)
+    fil.start()
+    fil.join()
+
+
+# ----------------------------------------------------------------------
+# Processus pere
+# ----------------------------------------------------------------------
+
+def lancer_cas(cas, delai):
+    """Lance un cas dans un processus fils et renvoie le dictionnaire des mesures."""
+    with tempfile.TemporaryDirectory() as dossier:
+        fichier = os.path.join(dossier, "mesures.jsonl")
+        commande = [sys.executable, os.path.abspath(__file__),
+                    "--fils", json.dumps(cas), fichier]
+        interruption = None
+        try:
+            fin = subprocess.run(commande, cwd=RACINE, timeout=delai,
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            if fin.returncode != 0:
+                interruption = f"plantage (code {fin.returncode})"
+        except subprocess.TimeoutExpired:
+            interruption = f"delai de {delai} s depasse"
+
+        resultat = {}
+        if os.path.exists(fichier):
+            with open(fichier, encoding="utf-8") as f:
+                for ligne in f:
+                    try:
+                        resultat.update(json.loads(ligne))
+                    except json.JSONDecodeError:
+                        pass            # ligne coupee par l'interruption
+
+    etape = resultat.pop("etape", "demarrage")
+    if "statut" not in resultat:
+        detail = f"{interruption or 'processus arrete sans resultat'} pendant : {etape}"
+        # si le temps est deja mesure, seule la mesure tracemalloc manque
+        resultat["statut"] = "ok" if "temps_s" in resultat else "echec"
+        resultat["detail"] = detail
+    return resultat
+
+
+def lancer(tailles, algos, dossier, repetitions, delai, avec_tracemalloc, graine=0):
+    os.makedirs(dossier, exist_ok=True)
+    chemin = os.path.join(dossier, FICHIER_CSV)
+    nb_lignes = nb_echecs = 0
+    with open(chemin, "w", newline="", encoding="utf-8") as f:
+        sortie = csv.DictWriter(f, fieldnames=COLONNES)
+        sortie.writeheader()
         for taille in tailles:
-            for nom_image, I in jeu_standard(taille):
-                d = densite(I)
-                print(f"{taille}x{taille} {nom_image}", flush=True)
-                for nom, algo in ALGOS.items():
+            for nom_image in fabriques_jeu_standard(taille, graine):
+                for nom in algos:
                     if taille > TAILLE_MAX.get(nom, taille):
                         continue
                     for connexite in (4, 8):
-                        try:
-                            L, n = algo(I, connexite)
-                            ok, msg = verifier(I, L, connexite, n)
-                            if not ok:
-                                raise ValueError(f"{nom}, {connexite} voisins, {taille}x{taille} {nom_image} : resultat faux ({msg})")
-                            t = mesurer_temps(algo, I, connexite)
-                            m = mesurer_memoire(algo, I, connexite)
-                        except RecursionError:
-                            print(f"  {nom} {connexite} voisins : RecursionError", flush=True)
-                            t, m = "", ""
-                            nb_plantes += 1
-                        out.writerow([nom, connexite, taille, taille, d, t, m, nom_image])
+                        cas = {"algorithme": nom, "connexite": connexite, "taille": taille,
+                               "image": nom_image, "graine": graine,
+                               "repetitions": repetitions, "tracemalloc": avec_tracemalloc}
+                        resultat = lancer_cas(cas, delai)
+                        ligne = {"algorithme": nom, "connexite": connexite,
+                                 "H": taille, "W": taille, "image": nom_image}
+                        ligne.update(resultat)
+                        sortie.writerow(ligne)
+                        f.flush()
                         nb_lignes += 1
-    print(f"Termine : {nb_lignes} lignes ecrites dans {fichier} dont {nb_plantes} RecursionError")
+                        if resultat["statut"] != "ok":
+                            nb_echecs += 1
+                        temps = resultat.get("temps_s")
+                        affichage = f"{temps:.4f} s" if temps is not None else "-"
+                        print(f"{taille}x{taille} {nom_image:<15} {nom:<16} c{connexite} : "
+                              f"{resultat['statut']} {affichage} {resultat.get('detail', '')}",
+                              flush=True)
+                        if resultat["statut"] == "faux":
+                            raise SystemExit("Resultat faux : benchmark interrompu.")
+    print(f"Termine : {nb_lignes} lignes dans {chemin}, dont {nb_echecs} sans resultat.")
+    return chemin
+
+
+def main():
+    p = argparse.ArgumentParser(description="Benchmark des algorithmes CCL.")
+    p.add_argument("--tailles", type=int, nargs="+", help="cotes des images carrees")
+    p.add_argument("--rapide", action="store_true", help=f"essai rapide : tailles {TAILLES_RAPIDES}, 1 repetition")
+    p.add_argument("--algos", nargs="+", choices=list(ALGORITHMS), default=list(ALGORITHMS))
+    p.add_argument("--repetitions", type=int, default=REPETITIONS)
+    p.add_argument("--delai", type=int, default=DELAI_S, help="delai maximal par cas, en secondes")
+    p.add_argument("--sans-tracemalloc", action="store_true")
+    p.add_argument("--sans-graphes", action="store_true")
+    p.add_argument("--sorties", default=SORTIES)
+    args = p.parse_args()
+
+    try:
+        import psutil  # noqa: F401
+    except ImportError:
+        raise SystemExit("psutil manque : pip install -r requirements.txt")
+
+    tailles = args.tailles or (TAILLES_RAPIDES if args.rapide else TAILLES)
+    repetitions = 1 if args.rapide else args.repetitions
+    chemin = lancer(tailles, args.algos, args.sorties, repetitions, args.delai,
+                    not args.sans_tracemalloc)
+    if not args.sans_graphes:
+        from benchmark.plots import tracer
+        tracer(chemin, args.sorties)
 
 
 if __name__ == "__main__":
-    lancer()
+    if len(sys.argv) == 4 and sys.argv[1] == "--fils":
+        processus_fils(json.loads(sys.argv[2]), sys.argv[3])
+    else:
+        main()
