@@ -87,6 +87,49 @@ def tracer_courbes(lignes, mesure, titre, connexite, fichier):
     plt.close(figure)
     return trace
 
+def tracer_comparaison_c4_c8(lignes, fichier, taille=None):
+    """Compare le temps en 8-connexite par rapport a 4-connexite (ratio c8 / c4)
+    a la plus grande taille disponible."""
+    if not lignes:
+        return False
+    taille = taille or max(int(l["H"]) for l in lignes)
+    sous = [l for l in lignes if int(l["H"]) == taille and l["statut"] == "ok" and l["temps_s"]]
+    temps = {(l["image"], l["algorithme"], int(l["connexite"])): float(l["temps_s"]) for l in sous}
+
+    images = list(dict.fromkeys(l["image"] for l in sous))
+    algos = [a for a in dict.fromkeys(l["algorithme"] for l in sous)
+             if any((img, a, 4) in temps and (img, a, 8) in temps and temps[(img, a, 4)] > 0 for img in images)]
+    if not images or not algos:
+        return False
+
+    figure, axe = plt.subplots(figsize=(11, 4.5))
+    largeur = 0.8 / len(algos)
+    xs = list(range(len(images)))
+
+    for i, algo in enumerate(algos):
+        couleur, _ = STYLES.get(algo, STYLE_PAR_DEFAUT)
+        decalage = (i - (len(algos) - 1) / 2) * largeur
+        hauteurs = []
+        positions = []
+        for x, img in zip(xs, images):
+            t4 = temps.get((img, algo, 4))
+            t8 = temps.get((img, algo, 8))
+            if t4 and t8 and t4 > 0:
+                positions.append(x + decalage)
+                hauteurs.append(t8 / t4)
+        if positions:
+            axe.bar(positions, hauteurs, width=largeur, color=couleur, label=algo)
+
+    axe.axhline(1.0, color="#333333", linestyle="--", linewidth=1, label="c8 = c4 (ratio 1.0)")
+    axe.set_xticks(xs, images, rotation=25, ha="right")
+    axe.set_ylabel("Ratio temps (8-connexite / 4-connexite)")
+    axe.set_title(f"Impact de la connexite sur le temps d'execution ({taille}x{taille})")
+    axe.grid(True, axis="y", color="#e5e5e2", linewidth=0.8)
+    axe.legend(frameon=False, ncol=len(algos) + 1, loc="upper right")
+    figure.tight_layout()
+    figure.savefig(fichier, dpi=130)
+    plt.close(figure)
+    return True
 
 def tracer(chemin_csv=None, dossier=SORTIES):
     chemin_csv = chemin_csv or os.path.join(dossier, "resultats.csv")
@@ -95,7 +138,12 @@ def tracer(chemin_csv=None, dossier=SORTIES):
         for connexite in (4, 8):
             fichier = os.path.join(dossier, f"{prefixe}_c{connexite}.png")
             if tracer_courbes(lignes, mesure, titre, connexite, fichier):
-                print("graphe :", fichier)
+              print("graphe :", fichier)
+    fichier_c4_c8 = os.path.join(dossier, "comparaison_c4_c8.png")
+    if tracer_comparaison_c4_c8(lignes, fichier_c4_c8):
+        print("graphe :", fichier_c4_c8)             
+  
+  
 
 
 if __name__ == "__main__":
