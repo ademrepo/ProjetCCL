@@ -63,4 +63,8 @@ Quand la récursion est très profonde, la mesure `tracemalloc` peut aussi deven
 
 ## Sorties
 
-Dans `benchmark/results/` : `resultats.csv`, et pour chaque mesure et chaque connexité un graphe (`temps_c4.png`, `memoire_tracemalloc_c8.png`, `memoire_processus_c4.png`, ...). Une croix signale un cas sans résultat. Ces fichiers sont ignorés par git ; pour publier les résultats finaux : `git add -f`, par une seule personne.
+Dans `benchmark/results/` : `resultats.csv`, et pour chaque mesure et chaque connexité un graphe (`temps_c4.png`, `memoire_tracemalloc_c8.png`, `memoire_processus_c4.png`, ...). Une croix signale un cas sans résultat.
+
+`comparaison_c4_c8.png` montre le ratio des temps médians 8/4-connexité à la plus grande taille du csv, légende sous le graphe. Les algorithmes absents ou incomplets à cette taille sont listés sous le titre et affichés par `benchmark.plots` : `propagation` est limité à 200, et `dfs_recursif` peut échouer à 1000.
+
+Ces fichiers sont ignorés par git ; pour publier les résultats finaux : `git add -f`, par une seule personne.
