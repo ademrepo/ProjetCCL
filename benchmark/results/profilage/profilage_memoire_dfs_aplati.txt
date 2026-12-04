@@ -1,0 +1,38 @@
+=== memoire : dfs_aplati, aleatoire_0.5 100x100, 4-connexite ===
+Filename: C:\projet ccl\ccl\dfs.py
+
+Line #    Mem usage    Increment  Occurrences   Line Contents
+=============================================================
+    64   29.832 MiB   29.832 MiB           1   def dfs_aplati(I, connexite=4):
+    65                                             """DFS iteratif sur l'image aplatie : le pixel (x, y) est l'indice x*W + y.
+    66                                             La pile contient des entiers au lieu de couples (x, y)."""
+    67   29.832 MiB    0.000 MiB           1       if connexite == 4:
+    68   29.832 MiB    0.000 MiB           1           voisins = VOISINS_4
+    69                                             elif connexite == 8:
+    70                                                 voisins = VOISINS_8
+    71                                             else:
+    72                                                 raise ValueError("connexite doit valoir 4 ou 8")
+    73                                         
+    74   29.832 MiB    0.000 MiB           1       H = len(I)
+    75   29.832 MiB    0.000 MiB           1       W = len(I[0]) if H > 0 else 0
+    76   29.836 MiB -2519.969 MiB       10101       pixels = [v for ligne in I for v in ligne]
+    77   29.766 MiB   -0.070 MiB           1       L = [0] * (H * W)
+    78   29.766 MiB    0.000 MiB           1       n = 0
+    79                                         
+    80   29.766 MiB    0.000 MiB       10001       for p in range(H * W):
+    81   29.766 MiB    0.000 MiB       10000           if pixels[p] == 1 and L[p] == 0:
+    82   29.766 MiB    0.000 MiB         665               n += 1
+    83   29.766 MiB    0.000 MiB         665               L[p] = n
+    84   29.766 MiB    0.000 MiB         665               pile = [p]
+    85   29.766 MiB    0.000 MiB        5645               while pile:
+    86   29.766 MiB    0.000 MiB        4980                   x, y = divmod(pile.pop(), W)
+    87   29.766 MiB    0.000 MiB       24900                   for dx, dy in voisins:
+    88   29.766 MiB    0.000 MiB       19920                       a, b = x + dx, y + dy
+    89   29.766 MiB    0.000 MiB       19920                       if 0 <= a < H and 0 <= b < W:
+    90   29.766 MiB    0.000 MiB       19721                           q = a * W + b
+    91   29.766 MiB    0.000 MiB       19721                           if pixels[q] == 1 and L[q] == 0:
+    92   29.766 MiB    0.000 MiB        4315                               L[q] = n
+    93   29.766 MiB    0.000 MiB        4315                               pile.append(q)
+    94   29.824 MiB    0.059 MiB         101       return [L[i * W:(i + 1) * W] for i in range(H)], n
+
+

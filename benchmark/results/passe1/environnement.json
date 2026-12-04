@@ -1,0 +1,37 @@
+{
+  "date": "2026-12-04T21:26:30+01:00",
+  "cpu": "AMD Ryzen 5 5600 6-Core Processor",
+  "architecture": "AMD64",
+  "coeurs_physiques": 6,
+  "coeurs_logiques": 12,
+  "ram_totale_gio": 15.89,
+  "os": "Windows-11-10.0.26200-SP0",
+  "python": "3.13.2",
+  "implementation": "CPython",
+  "benchmark": {
+    "tailles": [
+      50,
+      100,
+      200,
+      500,
+      1000
+    ],
+    "algorithmes": [
+      "dfs_iteratif",
+      "dfs_recursif",
+      "dfs_aplati",
+      "dfs_marquage",
+      "union_find_naif",
+      "union_find",
+      "propagation"
+    ],
+    "repetitions": 5,
+    "graines": [
+      0,
+      1,
+      2
+    ],
+    "delai_s": 120,
+    "tracemalloc": false
+  }
+}

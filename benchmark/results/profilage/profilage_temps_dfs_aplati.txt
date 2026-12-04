@@ -1,0 +1,41 @@
+=== temps : dfs_aplati, aleatoire_0.5 200x200, 4-connexite ===
+Timer unit: 1e-06 s
+
+Total time: 0.14326 s
+File: C:\projet ccl\ccl\dfs.py
+Function: dfs_aplati at line 64
+
+Line #      Hits         Time  Per Hit   % Time  Line Contents
+==============================================================
+    64                                           def dfs_aplati(I, connexite=4):
+    65                                               """DFS iteratif sur l'image aplatie : le pixel (x, y) est l'indice x*W + y.
+    66                                               La pile contient des entiers au lieu de couples (x, y)."""
+    67         1          1.2      1.2      0.0      if connexite == 4:
+    68         1          0.9      0.9      0.0          voisins = VOISINS_4
+    69                                               elif connexite == 8:
+    70                                                   voisins = VOISINS_8
+    71                                               else:
+    72                                                   raise ValueError("connexite doit valoir 4 ou 8")
+    73                                           
+    74         1          1.1      1.1      0.0      H = len(I)
+    75         1          1.2      1.2      0.0      W = len(I[0]) if H > 0 else 0
+    76         1       1619.8   1619.8      1.1      pixels = [v for ligne in I for v in ligne]
+    77         1         53.9     53.9      0.0      L = [0] * (H * W)
+    78         1          0.6      0.6      0.0      n = 0
+    79                                           
+    80     40001       8721.9      0.2      6.1      for p in range(H * W):
+    81     40000       9181.7      0.2      6.4          if pixels[p] == 1 and L[p] == 0:
+    82      2754        632.3      0.2      0.4              n += 1
+    83      2754        604.1      0.2      0.4              L[p] = n
+    84      2754        661.6      0.2      0.5              pile = [p]
+    85     22709       4942.3      0.2      3.4              while pile:
+    86     19955       5968.7      0.3      4.2                  x, y = divmod(pile.pop(), W)
+    87     99775      22582.1      0.2     15.8                  for dx, dy in voisins:
+    88     79820      18157.8      0.2     12.7                      a, b = x + dx, y + dy
+    89     79820      22849.1      0.3     15.9                      if 0 <= a < H and 0 <= b < W:
+    90     79399      20121.1      0.3     14.0                          q = a * W + b
+    91     79399      19178.7      0.2     13.4                          if pixels[q] == 1 and L[q] == 0:
+    92     17201       3806.9      0.2      2.7                              L[q] = n
+    93     17201       3944.6      0.2      2.8                              pile.append(q)
+    94         1        228.0    228.0      0.2      return [L[i * W:(i + 1) * W] for i in range(H)], n
+

@@ -1,0 +1,78 @@
+=== memoire : union_find, aleatoire_0.5 100x100, 4-connexite ===
+Filename: C:\projet ccl\ccl\union_find.py
+
+Line #    Mem usage    Increment  Occurrences   Line Contents
+=============================================================
+    71   30.086 MiB   30.086 MiB           1   def ccl_deux_passes(image, connectivity=4, optimise=True):
+    72   30.086 MiB    0.000 MiB           1       if connectivity not in VOISINS_PRECEDENTS:
+    73                                                 raise ValueError("connectivity doit valoir 4 ou 8")
+    74                                         
+    75                                             # dimensions de l'image
+    76   30.086 MiB    0.000 MiB           1       h = len(image)
+    77   30.086 MiB    0.000 MiB           1       w = len(image[0]) if h > 0 else 0
+    78                                         
+    79                                             # grille des labels, de la meme taille que l'image, remplie de 0
+    80   30.086 MiB    0.000 MiB           1       labels = []
+    81   30.086 MiB    0.000 MiB         101       for i in range(h):
+    82   30.086 MiB    0.000 MiB         100           ligne = [0] * w
+    83   30.086 MiB    0.000 MiB         100           labels.append(ligne)
+    84                                         
+    85                                         
+    86   30.086 MiB    0.000 MiB           1       decalages = VOISINS_PRECEDENTS[connectivity]
+    87                                         
+    88                                             # parent[l] = parent du label l ; la case 0 (fond) n'est pas utilisee
+    89   30.086 MiB    0.000 MiB           1       parent = [0]
+    90   30.086 MiB    0.000 MiB           1       rang = [0]
+    91   30.086 MiB    0.000 MiB           1       prochain_label = 1
+    92                                         
+    93                                             # ---------- Passe 1 : labels provisoires + equivalences ----------
+    94   30.098 MiB    0.000 MiB         101       for i in range(h):
+    95   30.098 MiB    0.000 MiB       10100           for j in range(w):
+    96   30.098 MiB    0.000 MiB       10000               if image[i][j] == 0:
+    97   30.098 MiB    0.000 MiB        5020                   continue
+    98                                         
+    99                                                     # labels des voisins deja traites
+   100   30.098 MiB    0.000 MiB        4980               voisins = []
+   101   30.098 MiB    0.000 MiB       14940               for di, dj in decalages:
+   102   30.098 MiB    0.000 MiB        9960                   ni = i + di
+   103   30.098 MiB    0.000 MiB        9960                   nj = j + dj
+   104                                                         # bounds check
+   105   30.098 MiB    0.000 MiB        9960                   if ni >= 0 and ni < h and nj >= 0 and nj < w:
+   106   30.098 MiB    0.000 MiB        9864                       if labels[ni][nj] != 0:
+   107   30.098 MiB    0.000 MiB        4932                           voisins.append(labels[ni][nj])
+   108                                         
+   109   30.098 MiB    0.000 MiB        4980               if len(voisins) == 0:
+   110                                                         # nouvelle composante
+   111   30.098 MiB    0.000 MiB        1253                   labels[i][j] = prochain_label
+   112   30.098 MiB    0.008 MiB        1253                   parent.append(prochain_label)
+   113   30.098 MiB    0.004 MiB        1253                   rang.append(0)
+   114   30.098 MiB    0.000 MiB        1253                   prochain_label += 1
+   115                                                     else:
+   116   30.098 MiB    0.000 MiB        3727                   labels[i][j] = voisins[0]
+   117                                                         # on reunit le premier voisin avec chacun des suivants
+   118                                                         # (on commence a l'indice 1, le deuxieme voisin)
+   119   30.098 MiB    0.000 MiB        4932                   for k in range(1, len(voisins)):
+   120   30.098 MiB    0.000 MiB        1205                       if optimise:
+   121   30.098 MiB    0.000 MiB        1205                           join_optimise(parent, rang, voisins[0], voisins[k])
+   122                                                             else:
+   123                                                                 join_naif(parent, voisins[0], voisins[k])
+   124                                         
+   125                                             # ---------- Passe 2 : remplacer par le representant ----------
+   126                                             # On renumerote les representants 1..k dans l'ordre de premiere apparition.
+   127   30.098 MiB    0.000 MiB           1       nouveau_label = {}
+   128   30.105 MiB    0.000 MiB         101       for i in range(h):
+   129   30.105 MiB    0.000 MiB       10100           for j in range(w):
+   130   30.105 MiB    0.000 MiB       10000               l = labels[i][j]
+   131   30.105 MiB    0.000 MiB       10000               if l == 0:
+   132   30.105 MiB    0.000 MiB        5020                   continue
+   133   30.105 MiB    0.000 MiB        4980               if optimise:
+   134   30.105 MiB    0.000 MiB        4980                   racine = find_optimise(parent, l)
+   135                                                     else:
+   136                                                         racine = find_naif(parent, l)
+   137   30.105 MiB    0.000 MiB        4980               if racine not in nouveau_label:
+   138   30.105 MiB    0.008 MiB         665                   nouveau_label[racine] = len(nouveau_label) + 1
+   139   30.105 MiB    0.000 MiB        4980               labels[i][j] = nouveau_label[racine]
+   140                                         
+   141   30.105 MiB    0.000 MiB           1       return labels, len(nouveau_label)
+
+

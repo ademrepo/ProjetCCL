@@ -1,0 +1,62 @@
+=== memoire : propagation, aleatoire_0.5 100x100, 4-connexite ===
+Filename: C:\projet ccl\ccl\label_propagation.py
+
+Line #    Mem usage    Increment  Occurrences   Line Contents
+=============================================================
+     5   30.113 MiB   30.113 MiB           1   def propagation(I, connexite=4, renumeroter=True):
+     6   30.113 MiB    0.000 MiB           1       if connexite == 4:
+     7   30.113 MiB    0.000 MiB           1           voisins = VOISINS_4
+     8                                             elif connexite == 8:
+     9                                                 voisins = VOISINS_8
+    10                                             else:
+    11                                                 raise ValueError("connexite doit valoir 4 ou 8")
+    12                                         
+    13   30.113 MiB    0.000 MiB           1       H = len(I)
+    14   30.113 MiB    0.000 MiB           1       W = len(I[0]) if H > 0 else 0
+    15   30.113 MiB    0.000 MiB         101       L = [[0] * W for _ in range(H)]
+    16                                         
+    17                                             # etape 1 : un numero different par pixel noir
+    18   30.113 MiB    0.000 MiB           1       cpt = 1
+    19   30.113 MiB    0.000 MiB         101       for i in range(H):
+    20   30.113 MiB    0.000 MiB       10100           for j in range(W):
+    21   30.113 MiB    0.000 MiB       10000               if I[i][j] == 1:
+    22   30.113 MiB    0.000 MiB        4980                   L[i][j] = cpt
+    23   30.113 MiB    0.000 MiB        4980                   cpt += 1
+    24                                         
+    25                                             # etape 2 : on propage le plus petit numero, aller puis retour, jusqu'a stabilite
+    26   30.320 MiB    0.207 MiB       10101       aller = [(i, j) for i in range(H) for j in range(W)]
+    27   30.395 MiB    0.074 MiB           1       retour = aller[::-1]
+    28   30.395 MiB    0.000 MiB           1       changement = True
+    29   30.434 MiB   -0.176 MiB          10       while changement:
+    30   30.434 MiB   -0.117 MiB           9           changement = False
+    31   30.434 MiB   -0.410 MiB          27           for ordre in (aller, retour):
+    32   30.434 MiB -2411.305 MiB      180018               for i, j in ordre:
+    33   30.434 MiB -2411.012 MiB      180000                   actuel = L[i][j]
+    34   30.434 MiB -2411.016 MiB      180000                   if actuel == 0:
+    35   30.434 MiB -1210.430 MiB       90360                       continue
+    36   30.434 MiB -1200.586 MiB       89640                   m = actuel
+    37   30.434 MiB -6003.055 MiB      448200                   for dx, dy in voisins:
+    38   30.434 MiB -4802.414 MiB      358560                       a, b = i + dx, j + dy
+    39   30.434 MiB -4802.418 MiB      358560                       if 0 <= a < H and 0 <= b < W:
+    40   30.434 MiB -4753.188 MiB      354978                           v = L[a][b]
+    41   30.434 MiB -4753.191 MiB      354978                           if v != 0 and v < m:
+    42   30.434 MiB   -0.293 MiB        8007                               m = v
+    43   30.434 MiB -1200.645 MiB       89640                   if m < actuel:
+    44   30.434 MiB   -0.293 MiB        7791                       L[i][j] = m
+    45   30.434 MiB   -0.293 MiB        7791                       changement = True
+    46                                         
+    47                                             # etape 3 : numeros consecutifs 1, 2, 3, ... dans l'ordre de lecture
+    48   30.375 MiB   -0.059 MiB           1       if renumeroter:
+    49   30.375 MiB    0.000 MiB           1           table = {}
+    50   30.375 MiB    0.000 MiB         101           for i in range(H):
+    51   30.375 MiB    0.000 MiB       10100               for j in range(W):
+    52   30.375 MiB    0.000 MiB       10000                   v = L[i][j]
+    53   30.375 MiB    0.000 MiB       10000                   if v != 0:
+    54   30.375 MiB    0.000 MiB        4980                       if v not in table:
+    55   30.375 MiB    0.000 MiB         665                           table[v] = len(table) + 1
+    56   30.375 MiB    0.000 MiB        4980                       L[i][j] = table[v]
+    57   30.375 MiB    0.000 MiB           1           return L, len(table)
+    58                                         
+    59                                             return L, len({v for ligne in L for v in ligne if v != 0})
+
+

@@ -1,0 +1,47 @@
+=== memoire : dfs_marquage, aleatoire_0.5 100x100, 4-connexite ===
+Filename: C:\projet ccl\ccl\dfs.py
+
+Line #    Mem usage    Increment  Occurrences   Line Contents
+=============================================================
+    97   29.832 MiB   29.832 MiB           1   def dfs_marquage(I, connexite=4):
+    98                                             """Image aplatie avec une bordure de fond, et marquage avant empilement dans
+    99                                             un tableau "a traiter" : un pixel y est efface des qu'il est empile.
+   100                                             Un voisin se teste alors en une seule lecture : ni test des bords (la
+   101                                             bordure vaut 0), ni double test objet / deja etiquete."""
+   102   29.832 MiB    0.000 MiB           1       if connexite == 4:
+   103   29.832 MiB    0.000 MiB           1           voisins = VOISINS_4
+   104                                             elif connexite == 8:
+   105                                                 voisins = VOISINS_8
+   106                                             else:
+   107                                                 raise ValueError("connexite doit valoir 4 ou 8")
+   108                                         
+   109   29.832 MiB    0.000 MiB           1       H = len(I)
+   110   29.832 MiB    0.000 MiB           1       W = len(I[0]) if H > 0 else 0
+   111   29.832 MiB    0.000 MiB           1       large = W + 2                                # largeur avec la bordure
+   112   29.832 MiB    0.000 MiB           1       a_traiter = bytearray(large * (H + 2))
+   113   29.832 MiB    0.000 MiB         101       for i, ligne in enumerate(I):
+   114   29.832 MiB    0.000 MiB         100           debut = (i + 1) * large + 1
+   115   29.832 MiB    0.000 MiB         100           a_traiter[debut:debut + W] = bytearray(ligne)
+   116   29.832 MiB    0.000 MiB           5       decalages = [dx * large + dy for dx, dy in voisins]
+   117   29.832 MiB    0.000 MiB           1       L = [0] * len(a_traiter)
+   118   29.832 MiB    0.000 MiB           1       n = 0
+   119                                         
+   120   29.832 MiB    0.000 MiB       10405       for p in range(len(a_traiter)):
+   121   29.832 MiB    0.000 MiB       10404           if a_traiter[p]:
+   122   29.832 MiB    0.000 MiB         665               n += 1
+   123   29.832 MiB    0.000 MiB         665               a_traiter[p] = 0
+   124   29.832 MiB    0.000 MiB         665               L[p] = n
+   125   29.832 MiB    0.000 MiB         665               pile = [p]
+   126   29.832 MiB    0.000 MiB        5645               while pile:
+   127   29.832 MiB    0.000 MiB        4980                   x = pile.pop()
+   128   29.832 MiB    0.000 MiB       24900                   for d in decalages:
+   129   29.832 MiB    0.000 MiB       19920                       q = x + d
+   130   29.832 MiB    0.000 MiB       19920                       if a_traiter[q]:
+   131   29.832 MiB    0.000 MiB        4315                           a_traiter[q] = 0
+   132   29.832 MiB    0.000 MiB        4315                           L[q] = n
+   133   29.832 MiB    0.000 MiB        4315                           pile.append(q)
+   134                                         
+   135   29.832 MiB    0.000 MiB         203       debuts = ((i + 1) * large + 1 for i in range(H))
+   136   29.832 MiB    0.000 MiB         101       return [L[debut:debut + W] for debut in debuts], n
+
+
