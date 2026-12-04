@@ -6,8 +6,8 @@ Cette partie traite l'étiquetage des composantes connexes (CCL) d'une image bin
 
 | Fichier | Rôle |
 |---|---|
-| `ccl/dfs.py` | `dfs_iteratif(I, connexite)` (pile gérée à la main) et `dfs_recursif(I, connexite)` (fonction qui s'appelle elle-même) |
-| `tests/test_dfs.py` | Vérifie les deux fonctions sur l'exemple 5×6 de l'énoncé et sur quelques cas limites |
+| `ccl/dfs.py` | `dfs_iteratif(I, connexite)` (pile gérée à la main), `dfs_recursif(I, connexite)` (fonction qui s'appelle elle-même) et les variantes `dfs_aplati`, `dfs_marquage` (section 6 bis) |
+| `tests/test_dfs.py` | Vérifie les quatre fonctions sur l'exemple 5×6 de l'énoncé et sur quelques cas limites |
 | `demos/dfs_pas_a_pas.html` | Animation du DFS (itératif et récursif) pour comprendre et présenter : pile, voisins, retour en arrière |
 
 Dans `ALGORITHMS`, les deux fonctions sont appelées par de petits adaptateurs qui traduisent `connectivity` en `connexite`.
@@ -97,6 +97,17 @@ def dfs(x, y, label):
 
 **Limite.** La profondeur de récursion peut atteindre la longueur du plus long chemin dans une tache, donc jusqu'à environ H × W (une tache en serpentin). Python limite la profondeur à environ 1000 appels par défaut (`sys.getrecursionlimit()`). Au-delà, on obtient une `RecursionError`. Augmenter la limite avec `sys.setrecursionlimit` retarde le problème mais ne le règle pas : en dépassant ce que la pile système supporte, le programme peut planter. C'est la raison d'être de la version itérative.
 
+## 6 bis. Variantes optimisées de l'itératif
+
+`dfs_iteratif` étiquette déjà chaque pixel **avant** de l'empiler (section 5). Les variantes gardent ce principe et réduisent le travail fait pour chaque voisin. La complexité reste en O(H × W) : seule la constante change. Elles renvoient exactement le même résultat que `dfs_iteratif`.
+
+| Variante | Idée | Par voisin | Mémoire en plus |
+|---|---|---|---|
+| `dfs_aplati` | Image et labels en listes 1D, indice `x*W + y` ; la pile contient des entiers au lieu de couples | test des bords, puis objet et non étiqueté ; `divmod` à chaque retrait | copie aplatie de l'image, labels 1D avant redécoupage en lignes |
+| `dfs_marquage` | 1D avec une bordure de fond d'un pixel ; tableau `a_traiter` (`bytearray`) où un pixel est effacé dès qu'il est empilé | une seule lecture : `a_traiter[q]` | un octet par pixel (bordure comprise), labels 1D avant redécoupage en lignes |
+
+La bordure supprime le test des bords : un voisin hors de l'image tombe sur un 0. **L'aplatissement seul ne fait pas gagner de temps ici.** Mesure indicative (500 × 500, 5 répétitions, Python 3.13, Windows ; images aléatoires 0,1 et 0,5, bloc plein, serpentin ; 4 et 8-connexité) : `dfs_aplati` atteint 0,71 à 0,90 fois la vitesse de `dfs_iteratif`, donc il est plus lent, à cause du `divmod` et du calcul de `a*W + b` ; `dfs_marquage` est 1,2 à 2,6 fois plus rapide. Pour des chiffres à jour : le benchmark.
+
 ## 7. Exemple pas à pas (4-connexité)
 
 ```
@@ -156,10 +167,12 @@ Les deux fonctions sont mesurées par le benchmark commun, comme tous les algori
 
 ## 10. Tests
 
-`tests/test_dfs.py` vérifie les deux fonctions sur :
+`tests/test_dfs.py` vérifie les quatre fonctions sur :
 - l'exemple 5×6 de l'énoncé, en 4 et en 8-connexité (4 taches, labels 1 à 4) ;
 - une diagonale `[[1,0],[0,1]]` : 2 taches en 4-connexité, 1 en 8 ;
 - une image vide, une image toute à 0, une image toute à 1, un seul pixel.
+
+Pour les variantes, il compare aussi le résultat à celui de `dfs_iteratif`, et le contrôle avec le vérificateur, sur le jeu standard et des images non carrées.
 
 Ce test compare à des réponses écrites à la main sur de petites images. Il ne remplace pas le vérificateur (`ccl/verifier.py`), qui contrôle n'importe quelle image sans réponse attendue, ni les tests croisés (`tests/test_registry.py`).
 

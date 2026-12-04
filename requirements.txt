@@ -2,3 +2,5 @@
 pytest
 matplotlib
 psutil
+line_profiler
+memory_profiler

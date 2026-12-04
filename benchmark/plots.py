@@ -4,10 +4,13 @@
 """
 import csv
 import os
+import textwrap
 
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+
+from benchmark.run_benchmarks import TAILLE_MAX
 
 SORTIES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "results")
 
@@ -16,6 +19,8 @@ SORTIES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "results")
 STYLES = {
     "dfs_iteratif": ("#2a78d6", "o"),
     "dfs_recursif": ("#eb6834", "s"),
+    "dfs_aplati": ("#008300", "<"),
+    "dfs_marquage": ("#4a3aa7", ">"),
     "union_find_naif": ("#1baf7a", "^"),
     "union_find": ("#eda100", "D"),
     "propagation": ("#e87ba4", "v"),
@@ -23,15 +28,30 @@ STYLES = {
 STYLE_PAR_DEFAUT = ("#52514e", "P")     # algorithme ajoute plus tard
 
 MESURES = {
-    "temps_s": ("temps", "Temps (s)"),
+    "temps_median_s": ("temps", "Temps median (s), barre = ecart-type"),
     "memoire_tracemalloc_ko": ("memoire_tracemalloc", "Pic memoire tracemalloc (Ko)"),
     "memoire_processus_ko": ("memoire_processus", "Hausse de la memoire du processus (Ko)"),
 }
+ECARTS_TYPES = {"temps_median_s": "temps_ecart_type_s"}   # mesures avec barre d'erreur
 
 
 def lire(chemin):
     with open(chemin, newline="", encoding="utf-8") as f:
         return list(csv.DictReader(f))
+
+
+def points_avec_erreurs(lignes, mesure, ecart=None):
+    """(x, y, barres_basses, barres_hautes) tries par cote d'image.
+    Les valeurs absentes ou nulles (sous le seuil de mesure) sont ignorees :
+    elles n'ont pas de place en echelle log. La barre basse est limitee a 90 %
+    de la valeur pour la meme raison."""
+    points = sorted((int(l["H"]), float(l[mesure]), float((ecart and l[ecart]) or 0))
+                    for l in lignes if l[mesure] and float(l[mesure]) > 0)
+    x = [p[0] for p in points]
+    y = [p[1] for p in points]
+    bas = [min(e, 0.9 * v) for _, v, e in points]
+    haut = [e for _, _, e in points]
+    return x, y, bas, haut
 
 
 def tracer_courbes(lignes, mesure, titre, connexite, fichier):
@@ -54,13 +74,14 @@ def tracer_courbes(lignes, mesure, titre, connexite, fichier):
             couleur, marqueur = STYLES.get(algo, STYLE_PAR_DEFAUT)
             siennes = sorted((l for l in lignes if l["image"] == image and l["algorithme"] == algo),
                              key=lambda l: int(l["H"]))
-            # une valeur nulle (sous le seuil de mesure) n'a pas de place en echelle log
-            points = [(int(l["H"]), float(l[mesure])) for l in siennes
-                      if l[mesure] and float(l[mesure]) > 0]
-            if points:
-                x, y = zip(*points)
+            ecart = ECARTS_TYPES.get(mesure)
+            x, y, bas, haut = points_avec_erreurs(siennes, mesure, ecart)
+            if x:
                 legende[algo], = axe.plot(x, y, color=couleur, marker=marqueur,
                                           markersize=6, linewidth=2, label=algo)
+                if ecart:
+                    axe.errorbar(x, y, yerr=[bas, haut], fmt="none", ecolor=couleur,
+                                 elinewidth=1.2, capsize=3)
                 trace = True
             echecs = [int(l["H"]) for l in siennes if l["statut"] != "ok"]
             if echecs:
@@ -81,20 +102,48 @@ def tracer_courbes(lignes, mesure, titre, connexite, fichier):
     if trace:
         figure.suptitle(f"{titre}, {connexite}-connexite (echelles log ; x = echec)")
         figure.legend(legende.values(), legende.keys(), loc="lower center",
-                      ncol=len(legende), frameon=False)
-        figure.tight_layout(rect=(0, 0.03, 1, 0.98))
+                      ncol=min(len(legende), 4), frameon=False)
+        figure.tight_layout(rect=(0, 0.04, 1, 0.98))
         figure.savefig(fichier, dpi=130)
     plt.close(figure)
     return trace
 
+
+def algos_absents(lignes, taille):
+    """Algorithmes absents ou incomplets a une taille donnee : nom -> raison.
+    Sont examines les algorithmes du csv et ceux limites en taille."""
+    a_la_taille = [l for l in lignes if int(l["H"]) == taille]
+    images = list(dict.fromkeys(l["image"] for l in a_la_taille))
+    algos = dict.fromkeys([l["algorithme"] for l in lignes] + list(TAILLE_MAX))
+    absents = {}
+    for algo in algos:
+        siennes = [l for l in a_la_taille if l["algorithme"] == algo]
+        reussis = {(l["image"], int(l["connexite"])) for l in siennes
+                   if l["statut"] == "ok" and l["temps_median_s"]}
+        # il faut les deux connexites pour qu'une image ait un ratio
+        manquantes = [i for i in images if (i, 4) not in reussis or (i, 8) not in reussis]
+        if not siennes and taille > TAILLE_MAX.get(algo, taille):
+            absents[algo] = f"absent : limite a {TAILLE_MAX[algo]}"
+        elif not siennes:
+            absents[algo] = "absent : non mesure"
+        elif len(manquantes) == len(images):
+            absents[algo] = "absent : aucun resultat"
+        elif manquantes:
+            absents[algo] = f"incomplet : sans resultat sur {', '.join(manquantes)}"
+    return absents
+
+
 def tracer_comparaison_c4_c8(lignes, fichier, taille=None):
     """Compare le temps en 8-connexite par rapport a 4-connexite (ratio c8 / c4)
-    a la plus grande taille disponible."""
+    a la plus grande taille disponible. Les algorithmes absents ou incomplets a
+    cette taille sont signales sous le titre."""
     if not lignes:
         return False
     taille = taille or max(int(l["H"]) for l in lignes)
-    sous = [l for l in lignes if int(l["H"]) == taille and l["statut"] == "ok" and l["temps_s"]]
-    temps = {(l["image"], l["algorithme"], int(l["connexite"])): float(l["temps_s"]) for l in sous}
+    sous = [l for l in lignes
+            if int(l["H"]) == taille and l["statut"] == "ok" and l["temps_median_s"]]
+    temps = {(l["image"], l["algorithme"], int(l["connexite"])): float(l["temps_median_s"])
+             for l in sous}
 
     images = list(dict.fromkeys(l["image"] for l in sous))
     algos = [a for a in dict.fromkeys(l["algorithme"] for l in sous)
@@ -102,7 +151,7 @@ def tracer_comparaison_c4_c8(lignes, fichier, taille=None):
     if not images or not algos:
         return False
 
-    figure, axe = plt.subplots(figsize=(11, 4.5))
+    figure, axe = plt.subplots(figsize=(11, 5.5), layout="constrained")
     largeur = 0.8 / len(algos)
     xs = list(range(len(images)))
 
@@ -122,14 +171,17 @@ def tracer_comparaison_c4_c8(lignes, fichier, taille=None):
 
     axe.axhline(1.0, color="#333333", linestyle="--", linewidth=1, label="c8 = c4 (ratio 1.0)")
     axe.set_xticks(xs, images, rotation=25, ha="right")
-    axe.set_ylabel("Ratio temps (8-connexite / 4-connexite)")
-    axe.set_title(f"Impact de la connexite sur le temps d'execution ({taille}x{taille})")
+    axe.set_ylabel("Ratio des temps medians (8-connexite / 4-connexite)")
+    titre = f"Impact de la connexite sur le temps d'execution ({taille}x{taille})"
+    for algo, raison in algos_absents(lignes, taille).items():
+        titre += "\n" + textwrap.shorten(f"{algo} {raison}", width=110, placeholder=" ...")
+    axe.set_title(titre, fontsize=10)
     axe.grid(True, axis="y", color="#e5e5e2", linewidth=0.8)
-    axe.legend(frameon=False, ncol=len(algos) + 1, loc="upper right")
-    figure.tight_layout()
+    figure.legend(loc="outside lower center", ncol=4, frameon=False)
     figure.savefig(fichier, dpi=130)
     plt.close(figure)
     return True
+
 
 def tracer(chemin_csv=None, dossier=SORTIES):
     chemin_csv = chemin_csv or os.path.join(dossier, "resultats.csv")
@@ -138,12 +190,14 @@ def tracer(chemin_csv=None, dossier=SORTIES):
         for connexite in (4, 8):
             fichier = os.path.join(dossier, f"{prefixe}_c{connexite}.png")
             if tracer_courbes(lignes, mesure, titre, connexite, fichier):
-              print("graphe :", fichier)
+                print("graphe :", fichier)
     fichier_c4_c8 = os.path.join(dossier, "comparaison_c4_c8.png")
     if tracer_comparaison_c4_c8(lignes, fichier_c4_c8):
-        print("graphe :", fichier_c4_c8)             
-  
-  
+        print("graphe :", fichier_c4_c8)
+    if lignes:
+        taille = max(int(l["H"]) for l in lignes)
+        for algo, raison in algos_absents(lignes, taille).items():
+            print(f"comparaison c4/c8 ({taille}x{taille}) : {algo} {raison}")
 
 
 if __name__ == "__main__":

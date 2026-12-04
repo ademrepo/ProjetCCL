@@ -10,12 +10,12 @@ On donne le même numéro à tous les pixels d'un même objet d'une image binair
 ccl/                    le package
   __init__.py           ALGORITHMS : nom -> fonction
   common.py             voisinages 4/8, validation d'une image binaire
-  dfs.py                DFS itératif et récursif
+  dfs.py                DFS itératif, récursif et deux variantes optimisées
   union_find.py         Union-Find naïf et optimisé ; comptage ligne par ligne (bonus)
   label_propagation.py  méthode naïve par balayages répétés
   generators.py         images de test
   verifier.py           vérificateur d'un étiquetage
-benchmark/              run_benchmarks.py, plots.py, results/ (csv et graphes)
+benchmark/              run_benchmarks.py, plots.py, profilage.py, environnement.py, results/
 tests/                  tests pytest, dont les tests croisés (test_registry.py)
 docs/                   documentation et complexité
 demos/                  pages HTML interactives
@@ -44,7 +44,7 @@ Tous les algorithmes ont la même interface : `f(image, connectivity=4) -> (labe
 
 - `image` : liste de listes de 0 et 1 (0 = fond, 1 = objet), sans NumPy.
 - `labels` : mêmes dimensions, fond à 0, composantes numérotées 1..k dans l'ordre de lecture ligne par ligne.
-- Noms disponibles : `dfs_iteratif`, `dfs_recursif`, `union_find_naif`, `union_find`, `propagation`.
+- Noms disponibles : `dfs_iteratif`, `dfs_recursif`, `dfs_aplati`, `dfs_marquage`, `union_find_naif`, `union_find`, `propagation`.
 
 Les algorithmes supposent une image valide (garantie par l'énoncé). `ccl.valider_image_binaire(image)` refuse les valeurs autres que 0 et 1 et les lignes de longueurs différentes ; le vérificateur et les tests l'utilisent.
 
@@ -63,6 +63,7 @@ pytest
 ```
 python -m benchmark.run_benchmarks --rapide     # essai rapide
 python -m benchmark.run_benchmarks              # mesures complètes (long)
+python -m benchmark.profilage                   # profilage ligne par ligne
 ```
 
 Résultats dans `benchmark/results/`. Méthode et limites : [docs/benchmark.md](docs/benchmark.md).
