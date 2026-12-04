@@ -19,6 +19,8 @@ SORTIES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "results")
 STYLES = {
     "dfs_iteratif": ("#2a78d6", "o"),
     "dfs_recursif": ("#eb6834", "s"),
+    "dfs_aplati": ("#008300", "<"),
+    "dfs_marquage": ("#4a3aa7", ">"),
     "union_find_naif": ("#1baf7a", "^"),
     "union_find": ("#eda100", "D"),
     "propagation": ("#e87ba4", "v"),
@@ -100,8 +102,8 @@ def tracer_courbes(lignes, mesure, titre, connexite, fichier):
     if trace:
         figure.suptitle(f"{titre}, {connexite}-connexite (echelles log ; x = echec)")
         figure.legend(legende.values(), legende.keys(), loc="lower center",
-                      ncol=len(legende), frameon=False)
-        figure.tight_layout(rect=(0, 0.03, 1, 0.98))
+                      ncol=min(len(legende), 4), frameon=False)
+        figure.tight_layout(rect=(0, 0.04, 1, 0.98))
         figure.savefig(fichier, dpi=130)
     plt.close(figure)
     return trace
