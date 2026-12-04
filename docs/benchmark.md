@@ -36,6 +36,16 @@ La profondeur de récursion peut approcher le nombre de pixels (1 000 000 en 100
 
 Si le cas échoue malgré tout, il est noté `echec` dans le csv et le benchmark continue : `RecursionError`, `MemoryError`, plantage du processus (un débordement de pile ne se rattrape pas en Python, d'où le processus séparé) ou délai dépassé (`--delai`, 600 s par cas). La colonne `detail` donne la cause et l'étape.
 
+## Environnement de mesure
+
+Chaque lancement écrit `environnement.json` à côté de `resultats.csv` : date, CPU, architecture, cœurs physiques et logiques, RAM totale (Gio), système d'exploitation, version et implémentation de Python, ainsi que les réglages du benchmark (tailles, algorithmes, répétitions, graines, délai, `tracemalloc`). Le nom de la machine et celui de l'utilisateur ne sont pas relevés.
+
+```
+python -m benchmark.environnement      # affiche la description sans lancer le benchmark
+```
+
+Les temps ne se comparent qu'entre mesures faites dans le même environnement. Publier ce fichier avec le csv.
+
 ## Colonnes du csv
 
 `algorithme, connexite, H, W, densite, image, statut, detail, temps_moyen_s, temps_median_s, temps_ecart_type_s, nb_mesures, graines, memoire_tracemalloc_ko, memoire_processus_ko`
@@ -91,7 +101,7 @@ Les rapports sont affichés et écrits dans `profilage_temps_<algo>.txt` et `pro
 
 ## Sorties
 
-Dans `benchmark/results/` : `resultats.csv`, et pour chaque mesure et chaque connexité un graphe (`temps_c4.png`, `memoire_tracemalloc_c8.png`, `memoire_processus_c4.png`, ...). Une croix signale un cas sans résultat.
+Dans `benchmark/results/` : `resultats.csv`, `environnement.json`, et pour chaque mesure et chaque connexité un graphe (`temps_c4.png`, `memoire_tracemalloc_c8.png`, `memoire_processus_c4.png`, ...). Une croix signale un cas sans résultat.
 
 `comparaison_c4_c8.png` montre le ratio des temps médians 8/4-connexité à la plus grande taille du csv, légende sous le graphe. Les algorithmes absents ou incomplets à cette taille sont listés sous le titre et affichés par `benchmark.plots` : `propagation` est limité à 200, et `dfs_recursif` peut échouer à 1000.
 

@@ -29,6 +29,7 @@ RACINE = os.path.dirname(ICI)
 if RACINE not in sys.path:
     sys.path.insert(0, RACINE)
 
+from benchmark.environnement import enregistrer
 from ccl import ALGORITHMS, verifier
 from ccl.generators import fabriques_jeu_standard, densite
 
@@ -223,6 +224,10 @@ def lancer_cas(cas, delai):
 
 def lancer(tailles, algos, dossier, repetitions, delai, avec_tracemalloc, graines=GRAINES):
     os.makedirs(dossier, exist_ok=True)
+    reglages = {"tailles": list(tailles), "algorithmes": list(algos),
+                "repetitions": repetitions, "graines": list(graines),
+                "delai_s": delai, "tracemalloc": avec_tracemalloc}
+    print("Environnement :", enregistrer(dossier, reglages), flush=True)
     chemin = os.path.join(dossier, FICHIER_CSV)
     nb_lignes = nb_echecs = 0
     with open(chemin, "w", newline="", encoding="utf-8") as f:

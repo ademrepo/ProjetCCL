@@ -15,7 +15,7 @@ ccl/                    le package
   label_propagation.py  méthode naïve par balayages répétés
   generators.py         images de test
   verifier.py           vérificateur d'un étiquetage
-benchmark/              run_benchmarks.py, plots.py, profilage.py, results/ (csv et graphes)
+benchmark/              run_benchmarks.py, plots.py, profilage.py, environnement.py, results/
 tests/                  tests pytest, dont les tests croisés (test_registry.py)
 docs/                   documentation et complexité
 demos/                  pages HTML interactives
