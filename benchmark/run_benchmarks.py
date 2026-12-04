@@ -16,6 +16,7 @@ import argparse
 import csv
 import json
 import os
+import statistics
 import subprocess
 import sys
 import tempfile
@@ -34,13 +35,17 @@ from ccl.generators import fabriques_jeu_standard, densite
 TAILLES = (50, 100, 200, 500, 1000)
 TAILLES_RAPIDES = (20, 50)
 TAILLE_MAX = {"propagation": 200}     # trop lent au-dela
-REPETITIONS = 3
-DELAI_S = 180                         # delai maximal par cas, toutes mesures comprises
+REPETITIONS = 5                       # appels chronometres par graine
+GRAINES = (0, 1, 2)
+REPETITIONS_RAPIDES = 3
+GRAINES_RAPIDES = (0, 1)
+DELAI_S = 600                         # delai maximal par cas, toutes mesures comprises
 PILES_MIO = (512, 256, 128, 64)       # tailles de pile essayees, de la plus grande a la plus petite
 SORTIES = os.path.join(ICI, "results")
 FICHIER_CSV = "resultats.csv"
 COLONNES = ["algorithme", "connexite", "H", "W", "densite", "image", "statut", "detail",
-            "temps_s", "memoire_tracemalloc_ko", "memoire_processus_ko"]
+            "temps_moyen_s", "temps_median_s", "temps_ecart_type_s", "nb_mesures", "graines",
+            "memoire_tracemalloc_ko", "memoire_processus_ko"]
 
 
 # ----------------------------------------------------------------------
@@ -69,16 +74,23 @@ def pic_memoire():
 # Processus fils : mesure d'un seul cas
 # ----------------------------------------------------------------------
 
-def mesurer_temps(algo, image, connexite, repetitions):
-    """Meilleur temps. Rien d'autre que l'appel n'est chronometre."""
-    meilleur = None
+def mesurer_temps(algo, images, connexite, repetitions):
+    """Produit les durees une a une : a chaque repetition, un appel sur chaque
+    image (une par graine). Rien d'autre que l'appel n'est chronometre."""
     for _ in range(repetitions):
-        debut = time.perf_counter()
-        algo(image, connexite)
-        duree = time.perf_counter() - debut
-        if meilleur is None or duree < meilleur:
-            meilleur = duree
-    return meilleur
+        for image in images:
+            debut = time.perf_counter()
+            algo(image, connexite)
+            yield time.perf_counter() - debut
+
+
+def statistiques(durees):
+    """Moyenne, mediane et ecart-type (echantillon) d'une liste de durees.
+    L'ecart-type n'est pas defini pour une seule mesure : None."""
+    return {"temps_moyen_s": statistics.fmean(durees),
+            "temps_median_s": statistics.median(durees),
+            "temps_ecart_type_s": statistics.stdev(durees) if len(durees) > 1 else None,
+            "nb_mesures": len(durees)}
 
 
 def mesurer_memoire_tracemalloc(algo, image, connexite):
@@ -96,7 +108,12 @@ def mesures(cas, noter):
     processus est interrompu, les mesures deja faites sont conservees."""
     algo = ALGORITHMS[cas["algorithme"]]
     connexite = cas["connexite"]
-    image = fabriques_jeu_standard(cas["taille"], cas["graine"])[cas["image"]]()
+    graines = cas["graines"]
+
+    def construire(graine):
+        return fabriques_jeu_standard(cas["taille"], graine)[cas["image"]]()
+
+    image = construire(graines[0])
     noter(densite=densite(image))
 
     # 1) pic memoire du processus : au tout premier appel, avant le verificateur
@@ -105,17 +122,29 @@ def mesures(cas, noter):
     labels, n = algo(image, connexite)
     noter(memoire_processus_ko=max(0, pic_memoire() - avant) / 1024)
 
-    # 2) verification du resultat (hors mesure)
+    # 2) verification du resultat de chaque graine (hors mesure)
     noter(etape="verification")
+    images = [image]
     ok, message = verifier(image, labels, connexite, n)
+    for graine in graines[1:]:
+        if not ok:
+            break
+        images.append(construire(graine))
+        labels, n = algo(images[-1], connexite)
+        ok, message = verifier(images[-1], labels, connexite, n)
     if not ok:
         noter(statut="faux", detail=message)
         return
     del labels
+    noter(densite=statistics.fmean(densite(i) for i in images))
 
-    # 3) temps
+    # 3) temps : les statistiques sont notees apres chaque appel
     noter(etape="temps")
-    noter(temps_s=mesurer_temps(algo, image, connexite, cas["repetitions"]))
+    durees = []
+    for duree in mesurer_temps(algo, images, connexite, cas["repetitions"]):
+        durees.append(duree)
+        mesurees = graines[:len(durees)]
+        noter(graines=" ".join(map(str, mesurees)), **statistiques(durees))
 
     # 4) tracemalloc en dernier : tres lent quand la recursion est profonde
     if cas["tracemalloc"]:
@@ -187,12 +216,12 @@ def lancer_cas(cas, delai):
     if "statut" not in resultat:
         detail = f"{interruption or 'processus arrete sans resultat'} pendant : {etape}"
         # si le temps est deja mesure, seule la mesure tracemalloc manque
-        resultat["statut"] = "ok" if "temps_s" in resultat else "echec"
+        resultat["statut"] = "ok" if "temps_median_s" in resultat else "echec"
         resultat["detail"] = detail
     return resultat
 
 
-def lancer(tailles, algos, dossier, repetitions, delai, avec_tracemalloc, graine=0):
+def lancer(tailles, algos, dossier, repetitions, delai, avec_tracemalloc, graines=GRAINES):
     os.makedirs(dossier, exist_ok=True)
     chemin = os.path.join(dossier, FICHIER_CSV)
     nb_lignes = nb_echecs = 0
@@ -200,13 +229,13 @@ def lancer(tailles, algos, dossier, repetitions, delai, avec_tracemalloc, graine
         sortie = csv.DictWriter(f, fieldnames=COLONNES)
         sortie.writeheader()
         for taille in tailles:
-            for nom_image in fabriques_jeu_standard(taille, graine):
+            for nom_image in fabriques_jeu_standard(taille):
                 for nom in algos:
                     if taille > TAILLE_MAX.get(nom, taille):
                         continue
                     for connexite in (4, 8):
                         cas = {"algorithme": nom, "connexite": connexite, "taille": taille,
-                               "image": nom_image, "graine": graine,
+                               "image": nom_image, "graines": list(graines),
                                "repetitions": repetitions, "tracemalloc": avec_tracemalloc}
                         resultat = lancer_cas(cas, delai)
                         ligne = {"algorithme": nom, "connexite": connexite,
@@ -217,8 +246,11 @@ def lancer(tailles, algos, dossier, repetitions, delai, avec_tracemalloc, graine
                         nb_lignes += 1
                         if resultat["statut"] != "ok":
                             nb_echecs += 1
-                        temps = resultat.get("temps_s")
-                        affichage = f"{temps:.4f} s" if temps is not None else "-"
+                        affichage = "-"
+                        if resultat.get("temps_median_s") is not None:
+                            ecart = resultat.get("temps_ecart_type_s") or 0.0
+                            affichage = (f"{resultat['temps_median_s']:.4f} s "
+                                         f"(+/- {ecart:.4f}, n={resultat['nb_mesures']})")
                         print(f"{taille}x{taille} {nom_image:<15} {nom:<16} c{connexite} : "
                               f"{resultat['statut']} {affichage} {resultat.get('detail', '')}",
                               flush=True)
@@ -231,9 +263,13 @@ def lancer(tailles, algos, dossier, repetitions, delai, avec_tracemalloc, graine
 def main():
     p = argparse.ArgumentParser(description="Benchmark des algorithmes CCL.")
     p.add_argument("--tailles", type=int, nargs="+", help="cotes des images carrees")
-    p.add_argument("--rapide", action="store_true", help=f"essai rapide : tailles {TAILLES_RAPIDES}, 1 repetition")
+    p.add_argument("--rapide", action="store_true", help=f"essai rapide : tailles {TAILLES_RAPIDES}, "
+                        f"{REPETITIONS_RAPIDES} repetitions, graines {GRAINES_RAPIDES}")
     p.add_argument("--algos", nargs="+", choices=list(ALGORITHMS), default=list(ALGORITHMS))
-    p.add_argument("--repetitions", type=int, default=REPETITIONS)
+    p.add_argument("--repetitions", type=int,
+                   help=f"appels chronometres par graine (defaut {REPETITIONS})")
+    p.add_argument("--graines", type=int, nargs="+",
+                   help=f"graines des images aleatoires (defaut {GRAINES})")
     p.add_argument("--delai", type=int, default=DELAI_S, help="delai maximal par cas, en secondes")
     p.add_argument("--sans-tracemalloc", action="store_true")
     p.add_argument("--sans-graphes", action="store_true")
@@ -246,9 +282,10 @@ def main():
         raise SystemExit("psutil manque : pip install -r requirements.txt")
 
     tailles = args.tailles or (TAILLES_RAPIDES if args.rapide else TAILLES)
-    repetitions = 1 if args.rapide else args.repetitions
+    repetitions = args.repetitions or (REPETITIONS_RAPIDES if args.rapide else REPETITIONS)
+    graines = args.graines or (GRAINES_RAPIDES if args.rapide else GRAINES)
     chemin = lancer(tailles, args.algos, args.sorties, repetitions, args.delai,
-                    not args.sans_tracemalloc)
+                    not args.sans_tracemalloc, graines)
     if not args.sans_graphes:
         from benchmark.plots import tracer
         tracer(chemin, args.sorties)

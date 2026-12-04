@@ -23,15 +23,30 @@ STYLES = {
 STYLE_PAR_DEFAUT = ("#52514e", "P")     # algorithme ajoute plus tard
 
 MESURES = {
-    "temps_s": ("temps", "Temps (s)"),
+    "temps_median_s": ("temps", "Temps median (s), barre = ecart-type"),
     "memoire_tracemalloc_ko": ("memoire_tracemalloc", "Pic memoire tracemalloc (Ko)"),
     "memoire_processus_ko": ("memoire_processus", "Hausse de la memoire du processus (Ko)"),
 }
+ECARTS_TYPES = {"temps_median_s": "temps_ecart_type_s"}   # mesures avec barre d'erreur
 
 
 def lire(chemin):
     with open(chemin, newline="", encoding="utf-8") as f:
         return list(csv.DictReader(f))
+
+
+def points_avec_erreurs(lignes, mesure, ecart=None):
+    """(x, y, barres_basses, barres_hautes) tries par cote d'image.
+    Les valeurs absentes ou nulles (sous le seuil de mesure) sont ignorees :
+    elles n'ont pas de place en echelle log. La barre basse est limitee a 90 %
+    de la valeur pour la meme raison."""
+    points = sorted((int(l["H"]), float(l[mesure]), float((ecart and l[ecart]) or 0))
+                    for l in lignes if l[mesure] and float(l[mesure]) > 0)
+    x = [p[0] for p in points]
+    y = [p[1] for p in points]
+    bas = [min(e, 0.9 * v) for _, v, e in points]
+    haut = [e for _, _, e in points]
+    return x, y, bas, haut
 
 
 def tracer_courbes(lignes, mesure, titre, connexite, fichier):
@@ -54,13 +69,14 @@ def tracer_courbes(lignes, mesure, titre, connexite, fichier):
             couleur, marqueur = STYLES.get(algo, STYLE_PAR_DEFAUT)
             siennes = sorted((l for l in lignes if l["image"] == image and l["algorithme"] == algo),
                              key=lambda l: int(l["H"]))
-            # une valeur nulle (sous le seuil de mesure) n'a pas de place en echelle log
-            points = [(int(l["H"]), float(l[mesure])) for l in siennes
-                      if l[mesure] and float(l[mesure]) > 0]
-            if points:
-                x, y = zip(*points)
+            ecart = ECARTS_TYPES.get(mesure)
+            x, y, bas, haut = points_avec_erreurs(siennes, mesure, ecart)
+            if x:
                 legende[algo], = axe.plot(x, y, color=couleur, marker=marqueur,
                                           markersize=6, linewidth=2, label=algo)
+                if ecart:
+                    axe.errorbar(x, y, yerr=[bas, haut], fmt="none", ecolor=couleur,
+                                 elinewidth=1.2, capsize=3)
                 trace = True
             echecs = [int(l["H"]) for l in siennes if l["statut"] != "ok"]
             if echecs:
@@ -93,8 +109,10 @@ def tracer_comparaison_c4_c8(lignes, fichier, taille=None):
     if not lignes:
         return False
     taille = taille or max(int(l["H"]) for l in lignes)
-    sous = [l for l in lignes if int(l["H"]) == taille and l["statut"] == "ok" and l["temps_s"]]
-    temps = {(l["image"], l["algorithme"], int(l["connexite"])): float(l["temps_s"]) for l in sous}
+    sous = [l for l in lignes
+            if int(l["H"]) == taille and l["statut"] == "ok" and l["temps_median_s"]]
+    temps = {(l["image"], l["algorithme"], int(l["connexite"])): float(l["temps_median_s"])
+             for l in sous}
 
     images = list(dict.fromkeys(l["image"] for l in sous))
     algos = [a for a in dict.fromkeys(l["algorithme"] for l in sous)
@@ -122,7 +140,7 @@ def tracer_comparaison_c4_c8(lignes, fichier, taille=None):
 
     axe.axhline(1.0, color="#333333", linestyle="--", linewidth=1, label="c8 = c4 (ratio 1.0)")
     axe.set_xticks(xs, images, rotation=25, ha="right")
-    axe.set_ylabel("Ratio temps (8-connexite / 4-connexite)")
+    axe.set_ylabel("Ratio des temps medians (8-connexite / 4-connexite)")
     axe.set_title(f"Impact de la connexite sur le temps d'execution ({taille}x{taille})")
     axe.grid(True, axis="y", color="#e5e5e2", linewidth=0.8)
     axe.legend(frameon=False, ncol=len(algos) + 1, loc="upper right")
