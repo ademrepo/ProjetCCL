@@ -61,6 +61,34 @@ Quand la récursion est très profonde, la mesure `tracemalloc` peut aussi deven
 - Une valeur nulle n'apparaît pas sur les graphes (échelle logarithmique).
 - Les deux mesures ne comptent pas la même chose : ne pas les mélanger dans une même comparaison.
 
+## Profilage ligne par ligne
+
+Le benchmark compare les algorithmes ; `benchmark/profilage.py` montre **quelles lignes** coûtent le temps et la mémoire. Il utilise `line_profiler` et `memory_profiler`, installés par `pip install -r requirements.txt`.
+
+```
+python -m benchmark.profilage                                        # tous les algorithmes principaux
+python -m benchmark.profilage --algos union_find --outil temps       # un algorithme, temps seulement
+python -m benchmark.profilage --image serpentin --connexite 8 --taille 300
+```
+
+| Option | Défaut | Rôle |
+|---|---|---|
+| `--algos` | tous | `dfs_iteratif`, `dfs_aplati`, `dfs_marquage`, `union_find_naif`, `union_find`, `propagation` |
+| `--outil` | `tout` | `temps`, `memoire` ou `tout` |
+| `--image` | `aleatoire_0.5` | une image du jeu standard |
+| `--connexite` | 4 | 4 ou 8 |
+| `--taille` | 200 | côté de l'image pour le profil de temps |
+| `--taille-memoire` | 100 | côté de l'image pour le profil de mémoire |
+| `--sorties` | `benchmark/results/` | dossier des rapports |
+
+Les rapports sont affichés et écrits dans `profilage_temps_<algo>.txt` et `profilage_memoire_<algo>.txt`.
+
+- **Temps** (`line_profiler`) : colonnes `Hits` (nombre d'exécutions de la ligne), `Time` (en microsecondes) et `% Time`. Pour l'Union-Find, la passe principale, `join` et `find` sont profilés.
+- **Mémoire** (`memory_profiler`) : `Mem usage` (mémoire du processus après la ligne) et `Increment`, pour la fonction principale seulement.
+- Le profilage ralentit beaucoup l'exécution : ses durées ne sont pas comparables à celles du benchmark. Utiliser les pourcentages pour comparer les lignes d'une même fonction.
+- `memory_profiler` mesure la mémoire du processus à chaque ligne : il est très lent, et sur de petites images les incréments restent souvent à 0 (voir les limites de la mémoire du processus ci-dessus). Augmenter `--taille-memoire` prend vite plusieurs minutes, surtout avec `propagation`. `memory_profiler` n'est plus activement maintenu.
+- `dfs_recursif` n'est pas profilé : sa fonction récursive est locale et dépasserait la limite de récursion sans la grande pile du benchmark.
+
 ## Sorties
 
 Dans `benchmark/results/` : `resultats.csv`, et pour chaque mesure et chaque connexité un graphe (`temps_c4.png`, `memoire_tracemalloc_c8.png`, `memoire_processus_c4.png`, ...). Une croix signale un cas sans résultat.
